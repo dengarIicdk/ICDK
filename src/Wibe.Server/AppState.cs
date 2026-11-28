@@ -849,6 +849,9 @@ public sealed class AppState
             var missingArcana = arcanaExpected.Except(arcanaShown).ToList();
             var missingPersona = personaExpected.Except(personasShown).ToList();
             var emptyShelves = set.Shelves.Where(s => s.Items.Count == 0).Select(s => s.Id).ToList();
+            var folderView = HeroFolderCatalog.Read(hero.Folder, null);
+            var emptySections = folderView?.Sections.Where(s => s.Cards.Count == 0).Select(s => s.Name).ToList()
+                                ?? new List<string>();
 
             if (missingArcana.Count > 0)
             {
@@ -865,6 +868,11 @@ public sealed class AppState
                 problems.Add(hero.Folder + ": пустые полки " + string.Join(",", emptyShelves));
             }
 
+            if (emptySections.Count > 0)
+            {
+                problems.Add(hero.Folder + ": пустые разделы " + string.Join(",", emptySections));
+            }
+
             rows.Add(new
             {
                 folder = hero.Folder,
@@ -879,6 +887,7 @@ public sealed class AppState
                 personasShown,
                 missingPersona,
                 emptyShelves,
+                emptySections,
             });
         }
 

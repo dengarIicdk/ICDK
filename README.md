@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.6.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.6/ICDK_Setup_v1.4.6.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.4.7.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.7/ICDK_Setup_v1.4.7.exe)** (~644 МБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.6.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.4.7.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -133,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.6.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.4.7.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
@@ -223,6 +223,17 @@ publish.ps1            сборка релиза
 - 3D-примерка помечена Beta: часть моделей может требовать пересборки кэша.
 
 ## Журнал изменений
+
+### 1.4.7
+- Сверка всех разделов со скриншотами `Heroes/`: 9 493 карточки — id, имя, слот и
+  путь картинки совпадают с `items_game.txt` и `crops/items/...`, расхождений нет.
+- Закрыты пустые разделы, где скриншоты есть, а карточек не было: костюмы Diretide
+  (15 героев), Hero Base, способности (Power Cogs, Spiderling, Spirits, Plague Wards,
+  Golem, Supernova, Tombstone, Nether Ward, Treants, Frozen Sigil) и спина личности
+  Mirana (Dragons Blood). Карточки собраны из `items_game` (название, слот, редкость).
+- `tools/fill_sections.py` — повторяемая сверка и догрузка разделов из `items_game`;
+  `/api/diagnostics` теперь ругается и на пустые разделы, а не только полки.
+- У костюмов и наборов на карточке портрет героя вместо тёмного баннера.
 
 ### 1.4.6
 - Вкладка «★ Аркана» больше не пропадает у героев с папками сетов из магазина

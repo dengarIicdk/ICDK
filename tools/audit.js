@@ -19,6 +19,7 @@ const base = process.argv[2] || process.env.BASE || 'http://127.0.0.1:17890';
   const missingArcana = d.rows.filter((r) => r.missingArcana.length);
   const missingPersona = d.rows.filter((r) => r.missingPersona.length);
   const emptyShelves = d.rows.filter((r) => r.emptyShelves.length);
+  const emptySections = d.rows.filter((r) => (r.emptySections || []).length);
   const noSlots = d.rows.filter((r) => r.slots === 0);
 
   if (missingArcana.length) {
@@ -38,7 +39,13 @@ const base = process.argv[2] || process.env.BASE || 'http://127.0.0.1:17890';
   }
 
   const bad = missingArcana.length + missingPersona.length + emptyShelves.length + (d.problems || []).length;
-  if (bad === 0) {
+  if (emptySections.length) {
+    console.log('\\nПУСТЫЕ РАЗДЕЛЫ (вкладки без карточек):');
+    for (const r of emptySections) console.log(`  ${r.folder}: ${r.emptySections.join(', ')}`);
+  }
+
+  const bad2 = bad + emptySections.length;
+  if (bad2 === 0) {
     console.log('\nOK: пропусков нет');
     return;
   }
