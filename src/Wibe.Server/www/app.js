@@ -360,6 +360,8 @@ async function loadPresets() {
 }
 
 let iconsTimer = null;
+let lastIconMessage = null;
+
 async function pollIcons() {
   const btn = $('#btn-photos');
   if (!btn) return;
@@ -377,7 +379,10 @@ async function pollIcons() {
     btn.disabled = false;
     btn.textContent = status.indexKeys > 0 ? `Обновить фото · ${status.indexKeys}` : 'Обновить фото из VPK';
     btn.title = status.message || `иконки: ${status.directory}`;
-    if (status.message) toast(status.message, '', 8000);
+    if (status.message && status.message !== lastIconMessage) {
+      lastIconMessage = status.message;
+      toast(status.message, '', 8000);
+    }
     iconsTimer = setTimeout(pollIcons, 20000);
   } catch (err) {
     iconsTimer = setTimeout(pollIcons, 8000);
@@ -660,6 +665,13 @@ function picksFor(folder) {
 /** Сохраняем выбор на сервер (selected_loadout.json): переживает переходы и перезапуск. */
 const saveTimers = {};
 
+window.__icdkHero = () => state.hero;
+window.__icdkPicks = () => (state.hero ? picksFor(state.hero.folder) : null);
+window.__icdkFind = (id) => (state.hero ? itemAnywhere(state.hero, id) : null);
+window.__icdkDoll = () => {
+  const d = state.hero; if (!d) return null;
+  return dollCells(d).map((c) => [c.key, c.slots, Boolean(dollPicked(d, c))]);
+};
 window.__icdkSaveLoadout = () => { const folder = state.hero?.folder; if (folder) savePicksNow(folder); };
 
 async function savePicksNow(folder) {
@@ -803,8 +815,13 @@ function renderEquippedStrip(data) {
   if (!host) return;
   const picks = picksFor(data.folder);
   const worn = [];
-  for (const shelf of data.shelves || []) {
+  const seenIds = new Set();
+  for (const shelf of [...(data.shelves || []), ...(data.customShelves || [])]) {
     for (const item of shelf.items || []) {
+      if (item?.id != null) {
+        if (seenIds.has(Number(item.id))) continue;
+        seenIds.add(Number(item.id));
+      }
       const isBundle = Array.isArray(item.bundle) && item.bundle.length > 0;
       if (isBundle) continue;
       if (item.slot === 'persona_selector') continue;
@@ -814,7 +831,7 @@ function renderEquippedStrip(data) {
   if (!worn.length) { host.innerHTML = '<span class="strip-empty">стоковый образ</span>'; return; }
   host.innerHTML = worn.slice(0, 8).map(({ slot, item }) => `
     <span class="strip-item" title="${esc(item.name)}">
-      <img loading="lazy" src="${itemImage(item)}" alt="${esc(item.name)}" onerror="this.style.display='none'" />
+      <img loading="lazy" src="${esc(item.image || item.art || itemImage(item) || '')}" alt="${esc(item.name)}" onerror="this.style.display='none'" />
       <b>×</b>
     </span>`).join('');
   host.querySelectorAll('.strip-item').forEach((node, index) => {
@@ -1199,7 +1216,7 @@ function shelfLabel(id) {
 
 /** Название вкладки раздела: те же разделы, что в игре, и без повторов. */
 function tabTitle(shelf) {
-  const key = canonicalSlot(shelf);
+  const key = shelfKey(shelf);
   if (key === 'arcana') return '★ Аркана';
   if (key === 'sets') return 'Сеты';
   if (key === 'extras') return 'Доп. слоты';
@@ -1432,7 +1449,7 @@ const SLOT_KEYS = [
   [/ноги|обувь|legs|boots/i, 'legs'],
   [/музык|music|mega/i, 'music'],
 ];
-function canonicalSlot(shelf) {
+function shelfKey(shelf) {
   const probe = `${shelf?.id || ''} ${shelf?.title || ''} ${shelf?.key || ''}`.toLowerCase();
   if (/^sets$|сет/i.test(probe)) return 'sets';
   if (/arcan|аркан/i.test(probe)) return 'arcana';
@@ -1448,7 +1465,7 @@ function mergeShelvesBySlot(shelves) {
   const order = [];
   const byKey = new Map();
   for (const shelf of shelves) {
-    const key = canonicalSlot(shelf);
+    const key = shelfKey(shelf);
     const seen = byKey.get(key);
     if (!seen) {
       byKey.set(key, { ...shelf, id: shelf.id, title: shelf.title, items: [...(shelf.items || [])] });
@@ -1466,9 +1483,9 @@ function shelfPlan(data) {
     const merged = mergeShelvesBySlot(data.customShelves);
     // Наборы полок личности приходят из скриншотов магазина, и там не все вещи:
     // дополняем каждую полку полным каталогом своего слота, новые слоты добавляем.
-    const byKey = new Map(merged.map((shelf) => [canonicalSlot(shelf), shelf]));
+    const byKey = new Map(merged.map((shelf) => [shelfKey(shelf), shelf]));
     for (const shelf of data.shelves || []) {
-      const key = canonicalSlot(shelf);
+      const key = shelfKey(shelf);
       if (key === 'sets' || key === 'arcana' || key === 'extras' || key === 'persona_selector') continue;
       const target = byKey.get(key);
       if (!target) {
@@ -1592,12 +1609,12 @@ function renderShelves(data) {
   const SLOT_ORDER = ['arcana', 'sets', 'extras', 'immortal', 'weapon', 'offhand_weapon', 'head',
     'shoulder', 'back', 'arms', 'legs', 'belt', 'armor', 'taunt', 'courier', 'ability'];
   const tabRank = (shelf) => {
-    const key = canonicalSlot(shelf);
+    const key = shelfKey(shelf);
     const index = SLOT_ORDER.indexOf(key);
     return index < 0 ? SLOT_ORDER.length : index;
   };
   const pills = shelves
-    .filter((shelf) => canonicalSlot(shelf) !== 'persona_selector')
+    .filter((shelf) => shelfKey(shelf) !== 'persona_selector')
     .sort((a, b) => tabRank(a) - tabRank(b));
   const tabs = pills.map((shelf) => {
     const active = shelf.id === current.id;

@@ -35,8 +35,7 @@ try {
 }
 
 function note(text) {
-  const host = document.getElementById('equipped-strip');
-  if (host) host.innerHTML = '<span class="strip-empty">3D: ' + text + '</span>';
+  // Полоса «Надето» принадлежит app.js: любая запись сюда затирала список надетых вещей.
   console.warn('3D:', text);
 }
 

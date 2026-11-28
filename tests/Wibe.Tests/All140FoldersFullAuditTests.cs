@@ -116,12 +116,17 @@ public sealed class All140FoldersFullAuditTests
                            section.Name.Equals("Hero Base", StringComparison.OrdinalIgnoreCase);
                 foreach (var card in section.Cards)
                 {
-                    // родная карточка из crops или добранная из проверенного реестра пака
+                    // родная карточка из crops, добранная из проверенного реестра пака
+                    // или арт героя через /api/img?hero=...&kind=crop (костюмы, сеты)
+                    var heroArt = card.Art.StartsWith("/api/img?hero=", StringComparison.Ordinal) &&
+                                  card.Art.Contains("kind=crop", StringComparison.Ordinal);
                     Assert.True(
                         card.Art.StartsWith("/api/crop?", StringComparison.Ordinal) ||
-                        card.Art.StartsWith("/api/vpk-icon?inv=", StringComparison.Ordinal),
+                        card.Art.StartsWith("/api/vpk-icon?inv=", StringComparison.Ordinal) ||
+                        heroArt,
                         $"{hero.Name}/{section.Name}: неизвестный источник картинки {card.Art}");
-                    Assert.DoesNotContain("/api/img", card.Art);
+                    Assert.True(heroArt || !card.Art.Contains("/api/img", StringComparison.Ordinal),
+                        $"{hero.Name}/{section.Name}: арт не из проверенного источника {card.Art}");
                     if (!sets)
                     {
                         Assert.NotEqual("bundle", card.Prefab, StringComparer.OrdinalIgnoreCase);

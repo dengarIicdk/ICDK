@@ -14,6 +14,14 @@ namespace Wibe.Server;
 /// </summary>
 internal static class Program
 {
+    /// <summary>Тип картинки по расширению — один для локальных и удалённых файлов.</summary>
+    private static string ImageContentType(string relative) => Path.GetExtension(relative).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".webp" => "image/webp",
+        _ => "image/png",
+    };
+
     private static string _root = string.Empty;
 
     [STAThread]
@@ -526,9 +534,22 @@ internal static class Program
                 var name = slashed;
                 var stream = typeof(Program).Assembly.GetManifestResourceStream(name)
                              ?? typeof(Program).Assembly.GetManifestResourceStream("crops/" + relative);
+                // Картинки живут в отдельном репозитории ICDK-Assets: чего нет рядом
+                // с приложением, догружаем оттуда и держим в локальном кэше.
                 if (stream is null)
                 {
-                    context.Response.StatusCode = 404;
+                    var remote = await RemoteCrops.TryGetAsync(relative).ConfigureAwait(false);
+                    if (remote is null)
+                    {
+                        context.Response.StatusCode = 404;
+                        return;
+                    }
+
+                    context.Response.ContentType = ImageContentType(relative);
+                    context.Response.ContentLength64 = remote.Length;
+                    context.Response.Headers["Cache-Control"] = "public, max-age=31536000, immutable";
+                    context.Response.Headers["X-Wibe-Image"] = "remote";
+                    await context.Response.OutputStream.WriteAsync(remote).ConfigureAwait(false);
                     return;
                 }
 
