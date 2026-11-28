@@ -791,6 +791,117 @@ public sealed class AppState
         };
     }
 
+    /// <summary>
+    /// Диагностика каталога: сверяет то, что каталог знает про героя (арканы, личности),
+    /// с тем, что реально попало на полки страницы. Именно тут ловятся «не хватает».
+    /// </summary>
+    public object Diagnostics()
+    {
+        var catalog = Catalog;
+        var sets = Sets;
+        if (catalog is null || sets is null)
+        {
+            return new { ready = false, problems = new[] { "каталог ещё не готов" } };
+        }
+
+        var problems = new List<string>();
+        var rows = new List<object>();
+
+        foreach (var hero in Heroes)
+        {
+            var set = sets.Get(hero.Folder);
+            if (set is null)
+            {
+                problems.Add(hero.Folder + ": нет сета героя");
+                continue;
+            }
+
+            var econ = catalog.ForHero(set.HeroKey);
+            var arcanaExpected = econ
+                .Where(i => !i.IsDefault && Wibe.Core.Sets.HeroSetService.IsArcanaItem(i))
+                .Select(i => i.Id)
+                .Distinct()
+                .OrderBy(i => i)
+                .ToList();
+            var personaExpected = econ
+                .Where(i => !i.IsDefault &&
+                            string.Equals(i.Slot, "persona_selector", StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(i.Prefab, "wearable", StringComparison.OrdinalIgnoreCase))
+                .Select(i => i.Id)
+                .Distinct()
+                .OrderBy(i => i)
+                .ToList();
+
+            var arcanaShelf = set.Shelves.FirstOrDefault(s => string.Equals(s.Id, "arcana", StringComparison.OrdinalIgnoreCase));
+            var arcanaShown = (arcanaShelf?.Items ?? Array.Empty<Wibe.Core.Sets.ShelfItemDto>())
+                .Where(i => !i.Persona)
+                .Select(i => i.Id)
+                .Distinct()
+                .OrderBy(i => i)
+                .ToList();
+            var personasShown = (arcanaShelf?.Items ?? Array.Empty<Wibe.Core.Sets.ShelfItemDto>())
+                .Where(i => i.Persona)
+                .Select(i => i.Id)
+                .Distinct()
+                .OrderBy(i => i)
+                .ToList();
+
+            var missingArcana = arcanaExpected.Except(arcanaShown).ToList();
+            var missingPersona = personaExpected.Except(personasShown).ToList();
+            var emptyShelves = set.Shelves.Where(s => s.Items.Count == 0).Select(s => s.Id).ToList();
+
+            if (missingArcana.Count > 0)
+            {
+                problems.Add(hero.Folder + ": нет аркан " + string.Join(",", missingArcana));
+            }
+
+            if (missingPersona.Count > 0)
+            {
+                problems.Add(hero.Folder + ": нет личностей " + string.Join(",", missingPersona));
+            }
+
+            if (emptyShelves.Count > 0)
+            {
+                problems.Add(hero.Folder + ": пустые полки " + string.Join(",", emptyShelves));
+            }
+
+            rows.Add(new
+            {
+                folder = hero.Folder,
+                name = hero.Name,
+                heroKey = set.HeroKey,
+                slots = set.Slots.Count,
+                shelves = set.Shelves.Count,
+                arcanaExpected,
+                arcanaShown,
+                missingArcana,
+                personaExpected,
+                personasShown,
+                missingPersona,
+                emptyShelves,
+            });
+        }
+
+        var globalPersonas = (catalog.Items ?? Array.Empty<Wibe.Core.Econ.EconItem>())
+            .Where(i => string.Equals(i.Slot, "persona_selector", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(i.Prefab, "wearable", StringComparison.OrdinalIgnoreCase))
+            .Select(i => i.Id)
+            .Distinct()
+            .Count();
+
+        return new
+        {
+            ready = true,
+            buildId = catalog.BuildId,
+            version = typeof(AppState).Assembly.GetName().Version?.ToString(3),
+            catalogItems = catalog.Items.Count,
+            globalPersonas,
+            heroes = rows.Count,
+            problems,
+            rows,
+        };
+    }
+
     public object SetHeroPicks(
         string folder,
         IReadOnlyList<(string Slot, int ItemId)> picks,

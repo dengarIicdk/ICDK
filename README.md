@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.5.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.5/ICDK_Setup_v1.4.5.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.4.6.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.6/ICDK_Setup_v1.4.6.exe)** (~644 МБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.5.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.4.6.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -133,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.5.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.4.6.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
@@ -223,6 +223,16 @@ publish.ps1            сборка релиза
 - 3D-примерка помечена Beta: часть моделей может требовать пересборки кэша.
 
 ## Журнал изменений
+
+### 1.4.6
+- Вкладка «★ Аркана» больше не пропадает у героев с папками сетов из магазина
+  (Rubick, Drow, Tidehunter и остальные): полка аркан теперь вставляется в списки,
+  собранные из скриншотов.
+- Диагностика: `/api/diagnostics` сверяет «каталог знает» и «на полке лежит» по каждому
+  герою; `node tools/audit.js` печатает пропуски и возвращает код 1.
+- `node tools/shots.js` — скриншоты страниц героев в headless Edge + проверка пустых полок.
+- Версия живёт только в `Directory.Build.props`, `VersionSingleSourceTests` не даёт
+  снова захардкодить номер в csproj.
 
 ### 1.4.5
 - Арканы снова на полке «Arcana и личности»: фильтр выбрасывал все арканы,

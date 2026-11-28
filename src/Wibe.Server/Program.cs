@@ -291,6 +291,13 @@ internal static class Program
                 return;
             }
 
+            case "/api/diagnostics":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                await WriteJsonAsync(context, state.Diagnostics()).ConfigureAwait(false);
+                return;
+            }
+
             case "/api/repair":
             {
                 await state.WhenReady.ConfigureAwait(false);

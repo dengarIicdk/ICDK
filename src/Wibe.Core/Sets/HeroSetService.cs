@@ -668,6 +668,12 @@ public sealed class HeroSetService
     /// как раз у аркан он и стоит (Drow, Terrorblade, Juggernaut… меняют модель героя),
     /// а на полке «Arcana и личности» им и место.
     /// </summary>
+    /// <summary>Аркана по правилам полки — для диагностики каталога.</summary>
+    public static bool IsArcanaItem(EconItem item) => IsArcana(ToDto(item));
+
+    /// <summary>Личность по правилам полки — для диагностики каталога.</summary>
+    public static bool IsPersonaItem(EconItem item) => IsPersona(ToDto(item), EffectiveSlot(item));
+
     internal static bool IsArcana(SetItemDto item)
     {
         var rarity = item.Rarity.Replace("rarity_", string.Empty, StringComparison.OrdinalIgnoreCase);
@@ -832,7 +838,7 @@ public sealed class HeroSetService
         }
     }
 
-    private static string EffectiveSlot(EconItem item)
+    internal static string EffectiveSlot(EconItem item)
     {
         var declared = item.Slot.Trim().ToLowerInvariant();
         if (declared is "hero_base" or "persona_selector" or "persona" ||
@@ -940,7 +946,7 @@ public sealed class HeroSetService
         return "misc";
     }
 
-    private static SetItemDto ToDto(EconItem item)
+    internal static SetItemDto ToDto(EconItem item)
     {
         var model = item.CompiledModel;
         if (model is null && !string.IsNullOrWhiteSpace(item.EntityModel))

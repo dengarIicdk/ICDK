@@ -1482,6 +1482,18 @@ function shelfPlan(data) {
         if (!ids.has(item.id)) { target.items.push(item); ids.add(item.id); }
       }
     }
+    // Полки из скриншотов магазина не знают про арканы: без этой вставки вкладка
+    // «★ Аркана» пропадала у всех героев с папками сетов (Rubick, Drow, ...).
+    const arcanaShelf = (data.shelves || []).find((shelf) => shelf.id === 'arcana');
+    if (arcanaShelf && !byKey.has('arcana')) {
+      const onPersona = activePersona(data);
+      const items = (arcanaShelf.items || []).filter((item) => (onPersona ? isPersonaItem(item) : !isPersonaItem(item)));
+      if (items.length) {
+        merged.unshift({ ...arcanaShelf, items });
+        byKey.set('arcana', merged[0]);
+      }
+    }
+
     const shelves = merged.filter((shelf) => (shelf.items || []).length > 0 || shelf.id === 'sets');
     return { shelves: shelves.length ? shelves : data.customShelves,
       persona: activePersona(data), arcana: null };
