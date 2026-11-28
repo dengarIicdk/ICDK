@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.7.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.7/ICDK_Setup_v1.4.7.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.4.8.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.8/ICDK_Setup_v1.4.8.exe)** (~644 МБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.7.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.4.8.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -133,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.7.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.4.8.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
@@ -223,6 +223,14 @@ publish.ps1            сборка релиза
 - 3D-примерка помечена Beta: часть моделей может требовать пересборки кэша.
 
 ## Журнал изменений
+
+### 1.4.8
+- «Снять всё» теперь сразу чистит полосу «Надето»: раньше она оставалась до перезагрузки
+  страницы, хотя на сервере образ уже снят.
+- Добавлены сценарные тесты `tools/flows.js` (10 сценариев) и визуальный прогон
+  `tools/visual_sweep.js` с локальной Qwen3-VL: 28 страниц без замечаний.
+- `tools/eyes.js`: обход вкладок по `data-shelf` (индексы съезжали после перерисовки),
+  автоподпись проблемных кадров локальной моделью (`--vision`).
 
 ### 1.4.7
 - Сверка всех разделов со скриншотами `Heroes/`: 9 493 карточки — id, имя, слот и

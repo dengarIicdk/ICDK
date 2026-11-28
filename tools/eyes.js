@@ -20,10 +20,39 @@ fs.mkdirSync(outDir, { recursive: true });
 const args = process.argv.slice(2);
 const all = args.includes('--all');
 const shots = args.includes('--shots');
+const withVision = args.includes('--vision');
 const limitArg = args.find((a) => a.startsWith('--limit='));
 const limit = limitArg ? Number(limitArg.split('=')[1]) : 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const lmUrl = process.env.LMSTUDIO_URL || 'http://127.0.0.1:1234/v1';
+async function caption(file) {
+  if (!withVision) return null;
+  try {
+    const models = (await (await fetch(lmUrl + '/models')).json()).data || [];
+    const vlm = process.env.LMSTUDIO_MODEL || models.find((m) => /vl|vision|llava|minicpm|gemma-3/i.test(m.id))?.id;
+    if (!vlm) return 'vision: модель не загружена в LM Studio';
+    const b64 = fs.readFileSync(file).toString('base64');
+    const res = await fetch(lmUrl + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: vlm,
+        temperature: 0.1,
+        max_tokens: 350,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Скриншот интерфейса ICDK. Найди визуальные проблемы: обрезанный текст, пустые/битые карточки, наложения, кривые отступы, невидимые элементы. Если всё нормально — скажи «визуально ок». Коротко, по-русски.' },
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,' + b64 } },
+        ] }],
+      }),
+    });
+    const data = await res.json();
+    return data.error ? 'vision: ' + (data.error.message || 'error') : (data.choices?.[0]?.message?.content || '').trim();
+  } catch (err) {
+    return 'vision: ' + err.message;
+  }
+}
 
 const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${port}`,
   `--window-size=${process.env.WS || '1500,1032'}`, '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
@@ -143,30 +172,45 @@ async function target() {
     if (d.clippedCount > 0) bad.push(`обрезанный текст: ${d.clipped.map((c) => c.text).join(' | ')}`);
 
     if (bad.length) {
-      problems.push({ url, label, bad, clipped: d.clipped });
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       const file = `${outDir}/${label.replace(/[^\w.-]+/g, '_')}.png`;
       fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      problems.push({ url, label, bad, clipped: d.clipped, shot: file, caption: await caption(file) });
     }
 
     // Все вкладки героя: пустая вкладка = пропущенный раздел.
     if (label.startsWith('hero:')) {
-      const tabs = d.tabs || [];
-      for (let i = 0; i < tabs.length; i += 1) {
-        await send('Runtime.evaluate', {
-          expression: `document.querySelectorAll('.shelf-tab')[${i}]?.click()`,
+      const tabIds = (d.tabs || []).map((tab) => tab.id).filter(Boolean);
+      for (const tabId of tabIds) {
+        // data-shelf, а не индекс: после перерисовки индексы съезжают
+        const clicked = await send('Runtime.evaluate', {
+          expression: `(() => {
+            const t = [...document.querySelectorAll('.shelf-tab')].find((x) => x.dataset.shelf === ${JSON.stringify(tabId)});
+            if (!t) return false;
+            t.click();
+            return true;
+          })()`,
           returnByValue: true,
         });
-        await sleep(220);
+        if (!clicked.result.value) continue;
+        await sleep(320);
         const one = await send('Runtime.evaluate', {
-          expression: `JSON.stringify({ id: document.querySelectorAll('.shelf-tab')[${i}]?.dataset.shelf,
-            cards: document.querySelectorAll('.items-row .item, .hero-card, .world-card').length,
-            broken: [...document.querySelectorAll('.items-row .item img')].filter((x) => x.complete && x.naturalWidth === 0).length })`,
+          expression: `(() => {
+            const active = document.querySelector('.shelf-tab.active')?.dataset.shelf || '';
+            return JSON.stringify({
+              active,
+              cards: document.querySelectorAll('.items-row .item').length,
+              broken: [...document.querySelectorAll('.items-row .item img')].filter((x) => x.complete && x.naturalWidth === 0).length,
+            });
+          })()`,
           returnByValue: true,
         });
         const tab = JSON.parse(one.result.value || '{}');
-        if (tab.cards === 0) problems.push({ url, label: `${label} tab:${tab.id}`, bad: ['пустая вкладка'] });
-        else if (tab.broken > 0) problems.push({ url, label: `${label} tab:${tab.id}`, bad: [`битых картинок: ${tab.broken}`] });
+        if (tab.cards === 0 && tab.active === tabId) {
+          problems.push({ url, label: `${label} tab:${tabId}`, bad: ['пустая вкладка'] });
+        } else if (tab.broken > 0) {
+          problems.push({ url, label: `${label} tab:${tabId}`, bad: [`битых картинок: ${tab.broken}`] });
+        }
       }
     }
   };
@@ -195,6 +239,7 @@ async function target() {
   console.log(`проблем: ${summary.problems}`);
   for (const p of problems.slice(0, 40)) {
     console.log(`  ${p.label}: ${p.bad.join('; ')}`);
+    if (p.caption) console.log(`    глаза: ${p.caption}`);
   }
   console.log(problems.length ? 'отчёт: scratch/eyes_report.json, снимки: ' + outDir : 'OK: проблем не найдено');
   process.exit(problems.length ? 1 : 0);

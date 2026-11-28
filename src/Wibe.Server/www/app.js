@@ -1800,6 +1800,7 @@ function renderFooter(data, folder) {
       renderHeroSlots(data);
       paintSelection(data);
       renderStrip();
+      renderEquippedStrip(data);   // иначе старые «надето» остаются до перезагрузки
       toast('образ снят', '', 2200);
     };
   }
