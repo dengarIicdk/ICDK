@@ -228,6 +228,33 @@ public sealed class DotaIcdkMountTests
 public sealed class DeployedPakProbeTests
 {
     [Fact]
+    public void Foreign_pak02_is_removed_from_the_container()
+    {
+        var game = Path.Combine(Path.GetTempPath(), "icdk-foreign-" + Guid.NewGuid().ToString("N")[..8]);
+        var russian = Path.Combine(game, "dota_russian");
+        var folder = LanguageMount.Folder(game);
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(russian);
+        File.WriteAllText(Path.Combine(russian, "pak01_dir.vpk"), "valve-dir");
+
+        // старая сборка положила сюда копию базового pak01_dir.vpk под именем нашего мода
+        File.WriteAllText(Path.Combine(folder, "pak02_dir.vpk"), "not a vpk at all");
+
+        try
+        {
+            LanguageMount.Mount(game, russian, null, null);
+
+            Assert.False(File.Exists(Path.Combine(folder, "pak02_dir.vpk")),
+                "чужой pak02_dir.vpk остался в контейнере — движок смонтирует его как мод");
+            Assert.True(File.Exists(Path.Combine(folder, "pak01_dir.vpk")));
+        }
+        finally
+        {
+            Directory.Delete(game, true);
+        }
+    }
+
+    [Fact]
     public void Our_vpk_reader_reads_the_live_mod_pak()
     {
         var pak = @"Z:\steam\steamapps\common\dota 2 beta\game\dota_danish\pak02_dir.vpk";

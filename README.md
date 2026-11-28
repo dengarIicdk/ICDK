@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.4.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.4/ICDK_Setup_v1.4.4.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.4.5.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.5/ICDK_Setup_v1.4.5.exe)** (~644 МБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.4.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.4.5.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -133,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.4.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.4.5.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
@@ -223,6 +223,19 @@ publish.ps1            сборка релиза
 - 3D-примерка помечена Beta: часть моделей может требовать пересборки кэша.
 
 ## Журнал изменений
+
+### 1.4.5
+- Арканы снова на полке «Arcana и личности»: фильтр выбрасывал все арканы,
+  меняющие модель героя (Drow, Terrorblade, Juggernaut, Nevermore, Legion, Pudge,
+  Monkey King, Earthshaker, Ogre Magi, Windranger, Tidehunter) — было 0, стало все 11.
+- Аркана без default-слота (Io — Benevolent Companion) больше не теряется: полка
+  добирает её прямо из каталога, страница Io перестала быть пустой.
+- Личности: все 12 предметов `persona_selector` (Invoker, Anti-Mage, Pudge, Dragon Knight,
+  Mirana, Crystal Maiden, Phantom Assassin, Axe, Oracle, Morphling, Legion, Bristleback).
+- Контейнер `dota_danish`: чужой `pak02_dir.vpk` (копия базового пака от старой сборки)
+  теперь распознаётся и удаляется, а не монтируется как мод.
+- «Maw of the Megalodon - Base» → «Maw of the Megalodon» на полке.
+- Тесты `CosmeticShelvesTests`, всего 181 зелёный.
 
 ### 1.4.4
 - Починка после старых сборок: в `game/dota` больше не остаются обрубки паков

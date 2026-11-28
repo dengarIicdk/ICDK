@@ -76,9 +76,20 @@ public static class LanguageMount
         foreach (var stale in Directory.EnumerateFiles(target, "pak*.vpk"))
         {
             var name = Path.GetFileName(stale);
-            if (string.Equals(name, "pak02_dir.vpk", StringComparison.OrdinalIgnoreCase) || official.Contains(name))
+            if (official.Contains(name))
             {
                 continue;
+            }
+
+            // pak02/pak03 — только НАШ пак. Чужой файл с таким именем (например, копия
+            // базового pak01_dir.vpk от старой сборки) движок смонтирует как мод и упадёт.
+            if (string.Equals(name, "pak02_dir.vpk", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "pak03_dir.vpk", StringComparison.OrdinalIgnoreCase))
+            {
+                if (IsOurPak(stale))
+                {
+                    continue;
+                }
             }
 
             try
@@ -655,6 +666,19 @@ public static class LanguageMount
         deployed.AddRange(CleanLegacy(russianDir).Select(r => "removed:" + r));
         _ = customArgs;
         return deployed;
+    }
+
+    /// <summary>Наш ли это пак: читается нашим VPK-ридером и не пустой.</summary>
+    private static bool IsOurPak(string path)
+    {
+        try
+        {
+            return Wibe.Core.Vpk.VpkReader.ReadAll(path).Count > 0;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Вливает локализацию в мод-пак; если он занят или чужого формата — отдельным паком.</summary>

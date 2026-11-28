@@ -416,7 +416,7 @@ public sealed class HeroSetService
             slots.Add(new SetSlotDto(group.Key, Label(group.Key), target, variants));
         }
 
-        var shelves = BuildShelves(heroKey, slots);
+        var shelves = BuildShelves(heroKey, slots, bodyTarget);
         var installed = _installer.Journal.Mods.FirstOrDefault(m =>
             string.Equals(m.HeroId, shortName, StringComparison.OrdinalIgnoreCase) &&
             m.Kind is "hero.body" or "hero.slot" or "hero.set");
@@ -434,7 +434,7 @@ public sealed class HeroSetService
         && !image.Contains("testitem_slot_empty", StringComparison.OrdinalIgnoreCase)
         && !image.EndsWith("/empty", StringComparison.OrdinalIgnoreCase);
 
-    private IReadOnlyList<ShelfDto> BuildShelves(string heroKey, IReadOnlyList<SetSlotDto> slots)
+    private IReadOnlyList<ShelfDto> BuildShelves(string heroKey, IReadOnlyList<SetSlotDto> slots, string bodyTarget)
     {
         var shelves = new List<ShelfDto>();
         var used = new HashSet<int>();
@@ -508,6 +508,36 @@ public sealed class HeroSetService
             .GroupBy(x => x.Item.Id)
             .Select(g => g.First())
             .ToList();
+
+        // Каталог знает арканы, которым items_game не дал default-слота: у Io нет ни одного
+        // default_item с моделью, поэтому его Benevolent Companion не попадал ни в слоты,
+        // ни на полку. Добавляем такие вещи прямо из каталога.
+        foreach (var econ in _catalog.ForHero(heroKey))
+        {
+            if (econ.IsDefault || arcana.Any(a => a.Item.Id == econ.Id))
+            {
+                continue;
+            }
+
+            var dto = ToDto(econ);
+            if (!IsArcana(dto) && !IsPersona(dto, dto.NativeSlot))
+            {
+                continue;
+            }
+
+            if (dto.Model.Length == 0 && string.IsNullOrWhiteSpace(dto.EntityModel))
+            {
+                continue;
+            }
+
+            var slotName = string.IsNullOrWhiteSpace(dto.NativeSlot) ? "body" : EffectiveSlot(econ);
+            if (NonWearableSlots.Contains(slotName))
+            {
+                continue;
+            }
+
+            arcana.Add((new SetSlotDto(slotName, Label(slotName), bodyTarget, new[] { dto }), dto));
+        }
 
         if (arcana.Count > 0)
         {
@@ -606,9 +636,13 @@ public sealed class HeroSetService
             _ = int.TryParse(item.NativeSlot[(at + 9)..], out index);
         }
 
+        var displayName = item.Name.EndsWith(" - Base", StringComparison.OrdinalIgnoreCase)
+            ? item.Name[..^" - Base".Length]
+            : item.Name;
+
         return new ShelfItemDto(
             item.Id,
-            item.Name,
+            displayName,
             item.Rarity,
             item.Image,
             slot.Slot,
@@ -629,8 +663,12 @@ public sealed class HeroSetService
         "taunt", "voice", "terrain", "emblem", "weather", "misc", "effect", "effects",
     };
 
-    /// <summary>Аркана — только настоящее качество arcana и только носимая вещь.</summary>
-    private static bool IsArcana(SetItemDto item)
+    /// <summary>
+    /// Аркана — настоящее качество arcana и носимая вещь. Флаг Entity тут не фильтр:
+    /// как раз у аркан он и стоит (Drow, Terrorblade, Juggernaut… меняют модель героя),
+    /// а на полке «Arcana и личности» им и место.
+    /// </summary>
+    internal static bool IsArcana(SetItemDto item)
     {
         var rarity = item.Rarity.Replace("rarity_", string.Empty, StringComparison.OrdinalIgnoreCase);
         if (!rarity.Equals("arcana", StringComparison.OrdinalIgnoreCase))
@@ -638,14 +676,14 @@ public sealed class HeroSetService
             return false;
         }
 
-        return !item.Entity && !NonWearableSlots.Contains(item.NativeSlot);
+        return !NonWearableSlots.Contains(item.NativeSlot);
     }
 
     private static bool IsImmortal(SetItemDto item) =>
         item.Rarity.Contains("immortal", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Личность — только предмет с собственной моделью/слотом личности.</summary>
-    private static bool IsPersona(SetItemDto item, string slot) =>
+    internal static bool IsPersona(SetItemDto item, string slot) =>
         item.Persona
         || string.Equals(slot, "persona", StringComparison.OrdinalIgnoreCase)
         || (item.NativeSlot.StartsWith("persona", StringComparison.OrdinalIgnoreCase)
