@@ -386,6 +386,36 @@ public sealed class HeroSetService
             slots.Add(new SetSlotDto(slotName, Label(slotName), def.CompiledModel, variants));
         }
 
+        // У части героев items_game вообще не даёт default_item для слота (Morphling, Lich,
+        // Axe-belt, Phantom Lancer-head…), хотя меш героя в паке есть. Без цели подмены такие
+        // предметы были не видны — ищем цель по имени файла меша, как это делает сама игра.
+        var covered = new HashSet<string>(slots.Select(s => s.Slot), StringComparer.OrdinalIgnoreCase);
+        var orphans = items
+            .Where(i => !i.IsDefault && i.CompiledModel is not null)
+            .GroupBy(EffectiveSlot, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Key.Length > 0 &&
+                        !covered.Contains(g.Key) &&
+                        !g.Key.StartsWith("body", StringComparison.OrdinalIgnoreCase) &&
+                        !g.Key.StartsWith("persona", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var group in orphans)
+        {
+            var target = GuessTarget(dotaName, group.Key);
+            if (target is null)
+            {
+                continue;
+            }
+
+            var variants = group
+                .OrderByDescending(i => _index.ByPath.TryGetValue(i.CompiledModel!, out var entry) ? entry.Size : 0)
+                .Select(ToDto)
+                .ToList();
+
+            slots.Add(new SetSlotDto(group.Key, Label(group.Key), target, variants));
+        }
+
         var shelves = BuildShelves(heroKey, slots);
         var installed = _installer.Journal.Mods.FirstOrDefault(m =>
             string.Equals(m.HeroId, shortName, StringComparison.OrdinalIgnoreCase) &&
@@ -794,6 +824,65 @@ public sealed class HeroSetService
 
         return inferred;
     }
+
+    /// <summary>
+    /// Слот без default_item: ищем меш героя, который игра и так подменяет для этого слота.
+    /// Сначала точные имена (hero_slot, hero_slot_x), потом алиасы (arms → bracers/gauntlet).
+    /// </summary>
+    private string? GuessTarget(string dotaName, string slot)
+    {
+        var aliases = SlotAliases(slot);
+        var prefix = $"models/heroes/{dotaName}/";
+        string? best = null;
+        var bestScore = 0;
+
+        foreach (var entry in _index.Entries)
+        {
+            if (!entry.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !entry.Path.EndsWith(".vmdl_c", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var file = Path.GetFileNameWithoutExtension(entry.Path).ToLowerInvariant();
+            foreach (var alias in aliases)
+            {
+                var score = file == alias || file == $"{dotaName}_{alias}"
+                    ? 4
+                    : file.EndsWith("_" + alias, StringComparison.Ordinal)
+                        ? 3
+                        : file.StartsWith(alias + "_", StringComparison.Ordinal)
+                            ? 2
+                            : file.Contains("_" + alias, StringComparison.Ordinal) ? 1 : 0;
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = entry.Path;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static readonly Dictionary<string, string[]> SlotAliasesMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["arms"] = new[] { "arms", "bracers", "gauntlet", "gloves" },
+        ["head"] = new[] { "head", "mask", "helmet", "helm", "horns", "hood" },
+        ["shoulder"] = new[] { "shoulder", "shoulders", "pauldron" },
+        ["back"] = new[] { "back", "cape", "cloak", "wings" },
+        ["belt"] = new[] { "belt", "sash" },
+        ["misc"] = new[] { "belt", "bracers", "gauntlet", "pouch", "bag" },
+        ["legs"] = new[] { "legs", "leg", "boots", "feet" },
+        ["neck"] = new[] { "neck", "collar", "amulet" },
+        ["tail"] = new[] { "tail" },
+        ["armor"] = new[] { "armor", "body" },
+        ["offhand_weapon"] = new[] { "offhand", "shield", "totem", "lantern", "buckler" },
+    };
+
+    private static string[] SlotAliases(string slot) =>
+        SlotAliasesMap.TryGetValue(slot, out var aliases) ? aliases : new[] { slot };
 
     private static string InferSlot(string target)
     {

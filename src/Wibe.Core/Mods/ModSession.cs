@@ -1051,6 +1051,23 @@ public sealed class ModSession
                 Array.Empty<string>(), "console.log занят: " + ex.Message);
         }
 
+        var fatal = lines.LastOrDefault(l =>
+            l.Contains("FATAL ERROR", StringComparison.OrdinalIgnoreCase) &&
+            l.Contains("packed store", StringComparison.OrdinalIgnoreCase));
+        if (fatal is not null)
+        {
+            var store = fatal[(fatal.LastIndexOf("'", StringComparison.Ordinal) + 1)..];
+            if (store.EndsWith("'", StringComparison.Ordinal))
+            {
+                store = store[..^1];
+            }
+
+            return new MountReport(false, pakName, pakNumber, ModFolderPath, logPath, null,
+                Array.Empty<string>(),
+                $"игра падает на паке {Path.GetFileName(store)} — нажмите «Починить паки»; " +
+                "если не поможет, Steam → Dota 2 → Свойства → Установленные файлы → Проверить целостность");
+        }
+
         var command = lines.FirstOrDefault(l =>
             l.Contains("[CommandLine]", StringComparison.OrdinalIgnoreCase) &&
             l.Contains("-steam", StringComparison.OrdinalIgnoreCase));

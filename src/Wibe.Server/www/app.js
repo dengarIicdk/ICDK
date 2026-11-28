@@ -37,19 +37,30 @@ const invImage = (path) => `/api/img?inv=${encodeURIComponent(path)}`;
 const FALLBACK = '/static/placeholder.svg';
 
 const api = {
-  async get(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${res.status} ${url}`);
-    return res.json();
+  async request(url, options) {
+    const res = await fetch(url, options);
+    const text = await res.text();
+    let data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch { data = null; }
+    }
+    if (!res.ok) {
+      // сервер теперь отвечает JSON-ошибкой — показываем её текст, а не «Unexpected token»
+      const message = data?.message || data?.error || `сервер ответил ${res.status}`;
+      throw new Error(message);
+    }
+    if (data === null) throw new Error('пустой ответ сервера');
+    return data;
   },
-  async post(url, body) {
-    const res = await fetch(url, {
+  get(url) {
+    return api.request(url);
+  },
+  post(url, body) {
+    return api.request(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? {}),
     });
-    if (!res.ok) throw new Error(`${res.status} ${url}`);
-    return res.json();
   },
 };
 
@@ -169,6 +180,10 @@ function wireHeader() {
 
   $('#btn-compile').onclick = compileAll;
   $('#btn-decompile').onclick = decompileAll;
+  $('#btn-repair')?.addEventListener('click', async () => {
+    const result = await api.post('/api/repair', {});
+    toast(result.message || 'база чистая', result.success ? 'ok' : 'err', 6000);
+  });
 
   $('#btn-launch').onclick = async () => {
     const result = await api.post('/api/launch', {});
@@ -375,14 +390,22 @@ function route() {
   if (!state.ready) return;
   const hash = location.hash || '#/';
   const world = /^#\/world/i.test(hash);
+  const mods = /^#\/mods/i.test(hash);
+  if (mods) {
+    setModsSub(/^#\/mods\/library/i.test(hash) ? 'library' : 'catalog');
+  }
   document.body.classList.toggle('world-mode', world);
-  $('#mode-heroes')?.classList.toggle('on', !world);
+  document.body.classList.toggle('mods-mode', mods);
+  $('#mode-heroes')?.classList.toggle('on', !world && !mods);
   $('#mode-world')?.classList.toggle('on', world);
+  $('#mode-mods')?.classList.toggle('on', mods);
   const match = hash.match(/^#\/hero\/([\w_]+)(?:\?([^#]*))?/i);
   if (match) {
     openHero(match[1], new URLSearchParams(match[2] || ''));
   } else if (world) {
     renderWorld();
+  } else if (mods) {
+    renderMods();
   } else {
     renderHeroes();
   }
@@ -1412,7 +1435,8 @@ const SLOT_KEYS = [
 function canonicalSlot(shelf) {
   const probe = `${shelf?.id || ''} ${shelf?.title || ''} ${shelf?.key || ''}`.toLowerCase();
   if (/^sets$|сет/i.test(probe)) return 'sets';
-  if (/arcane|аркан/i.test(probe)) return 'arcana';
+  if (/arcan|аркан/i.test(probe)) return 'arcana';
+  if (/immortal|бессмерт/i.test(probe)) return 'immortal';
   if (/persona|личност/i.test(probe)) return 'persona_selector';
   if (/extra|доп/i.test(probe)) return 'extras';
   for (const [re, key] of SLOT_KEYS) if (re.test(probe)) return key;
@@ -1440,7 +1464,26 @@ function mergeShelvesBySlot(shelves) {
 function shelfPlan(data) {
   if (data.customShelves) {
     const merged = mergeShelvesBySlot(data.customShelves);
-    return { shelves: merged.some((shelf) => shelf.items.length > 0) ? merged : data.customShelves,
+    // Наборы полок личности приходят из скриншотов магазина, и там не все вещи:
+    // дополняем каждую полку полным каталогом своего слота, новые слоты добавляем.
+    const byKey = new Map(merged.map((shelf) => [canonicalSlot(shelf), shelf]));
+    for (const shelf of data.shelves || []) {
+      const key = canonicalSlot(shelf);
+      if (key === 'sets' || key === 'arcana' || key === 'extras' || key === 'persona_selector') continue;
+      const target = byKey.get(key);
+      if (!target) {
+        const copy = { ...shelf, items: [...(shelf.items || [])] };
+        byKey.set(key, copy);
+        merged.push(copy);
+        continue;
+      }
+      const ids = new Set(target.items.map((item) => item.id));
+      for (const item of shelf.items || []) {
+        if (!ids.has(item.id)) { target.items.push(item); ids.add(item.id); }
+      }
+    }
+    const shelves = merged.filter((shelf) => (shelf.items || []).length > 0 || shelf.id === 'sets');
+    return { shelves: shelves.length ? shelves : data.customShelves,
       persona: activePersona(data), arcana: null };
   }
   const picks = picksFor(data.folder);
@@ -1532,9 +1575,14 @@ function renderShelves(data) {
   const current = shelves.find((s) => s.id === state.shelf) || shelves[0];
   state.shelf = current.id;
   // Одна вкладка на раздел, без дублей: ★ Аркана, Сеты, доп. слоты, Immortal, затем слоты.
+  // Порядок вкладок: сначала арканы/сеты, потом слоты в привычном порядке,
+  // чтобы «Голова» не уезжала в конец списка из-за порядка ответа сервера.
+  const SLOT_ORDER = ['arcana', 'sets', 'extras', 'immortal', 'weapon', 'offhand_weapon', 'head',
+    'shoulder', 'back', 'arms', 'legs', 'belt', 'armor', 'taunt', 'courier', 'ability'];
   const tabRank = (shelf) => {
     const key = canonicalSlot(shelf);
-    return key === 'arcana' ? 0 : key === 'sets' ? 1 : key === 'extras' ? 2 : key === 'immortal' ? 3 : 4;
+    const index = SLOT_ORDER.indexOf(key);
+    return index < 0 ? SLOT_ORDER.length : index;
   };
   const pills = shelves
     .filter((shelf) => canonicalSlot(shelf) !== 'persona_selector')
@@ -1589,7 +1637,7 @@ function renderShelves(data) {
     <div class="shelf-tabs">${tabs}</div>
     <section class="shelf">
       <div class="slot-head">
-        <div><h2>${esc(current.title)}</h2><p>${plan.persona ? 'только предметы этой Личности' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}</p></div>
+        <div><h2>${esc(current.title)} <span class="slot-count">${current.items.length}</span></h2><p>${plan.persona ? 'только предметы этой Личности' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}</p></div>
         <div class="spacer"></div>
         ${toggle}${tauntToggle}
       </div>
@@ -1988,7 +2036,9 @@ function bootShell() {
   const page = () => {
     if (!status) return;
     const hash = location.hash || '#/';
-    status.textContent = hash.startsWith('#/world') ? 'мир вокруг героя' : hash.startsWith('#/hero/') ? 'примерка героя' : 'примерочная';
+    status.textContent = hash.startsWith('#/world') ? 'мир вокруг героя'
+      : hash.startsWith('#/mods') ? 'каталог модов'
+      : hash.startsWith('#/hero/') ? 'примерка героя' : 'примерочная';
   };
   window.addEventListener('hashchange', page);
   page();

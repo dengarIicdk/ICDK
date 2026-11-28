@@ -92,6 +92,9 @@ public sealed class AppState
 
     public string SessionNote { get; private set; } = "мод не собран";
 
+    /// <summary>Итог чистки базовой папки игры от наших старых паков (см. GameRepair).</summary>
+    public string BaseNote { get; private set; } = string.Empty;
+
     public string Status { get; private set; } = "ищу Dota 2…";
 
     public string? Error { get; private set; }
@@ -218,6 +221,18 @@ public sealed class AppState
             }
 
             Install = install;
+
+            // Старые сборки оставляли в game/dota паки вида pak01_dir_135.vpk — движок на них падает.
+            var repair = Wibe.Core.Mods.GameRepair.CleanBase(install.GameDir);
+            if (repair.Changed)
+            {
+                BaseNote = "убрал старые паки: " + string.Join(", ", repair.Removed.Take(5));
+            }
+            else if (repair.Warning is not null)
+            {
+                BaseNote = repair.Warning;
+            }
+
             Status = "готовлю движок VPK…";
             var engine = Wibe.Core.Tools.EngineBundle.Ensure();
             if (engine is null)
@@ -425,8 +440,43 @@ public sealed class AppState
 
     public object LaunchGame(bool dryRun = false, bool conDebug = false)
     {
+        // Перед запуском ещё раз чистим базу: иначе Source 2 подхватит обрубок пака.
+        var repair = Install is null ? null : Wibe.Core.Mods.GameRepair.CleanBase(Install.GameDir);
+        if (repair is { Changed: true })
+        {
+            BaseNote = "убрал старые паки: " + string.Join(", ", repair.Removed.Take(5));
+        }
+
         var (success, message) = Session!.Launch(dryRun, conDebug);
-        return new { success, message };
+        return new { success, message, repair = BaseNote };
+    }
+
+    /// <summary>Ручная чистка game/dota: кнопка «Починить паки» в интерфейсе.</summary>
+    public object RepairBase()
+    {
+        if (Install is null)
+        {
+            return new { success = false, message = "Dota 2 не найдена", removed = Array.Empty<string>() };
+        }
+
+        var report = Wibe.Core.Mods.GameRepair.CleanBase(Install.GameDir);
+        var crash = Wibe.Core.Mods.GameRepair.FatalStore(Install.GameDir);
+        BaseNote = report.Warning
+                   ?? (report.Changed ? $"убрал {report.Removed.Count} лишних паков" : "база чистая");
+        if (crash is { } fatal)
+        {
+            BaseNote += File.Exists(fatal.Path)
+                ? $"; игра падала на {fatal.Store} — проверьте целостность файлов в Steam"
+                : $"; игра падала на {fatal.Store}, этого файла больше нет — можно запускать";
+        }
+        return new
+        {
+            success = report.Warning is null && (crash is null || !File.Exists(crash.Value.Path)),
+            crash = crash?.Store,
+            removed = report.Removed,
+            failed = report.Failed,
+            message = BaseNote,
+        };
     }
 
     /// <summary>Реальная проверка по console.log: примонтирован ли наш pak в языковой папке.</summary>
@@ -491,6 +541,7 @@ public sealed class AppState
             pak = mountedPak.Length > 0 ? mountedPak : session.IsActive ? session.ModPakName : null,
             languageFolder = session.ModFolderPath,
             note = SessionNote,
+            baseNote = BaseNote,
             vpk = mountedPak.Length > 0 ? mountedBytes : File.Exists(session.ModVpkPath) ? new FileInfo(session.ModVpkPath).Length : 0,
             hero = state?.Folder,
             picks = state?.Picks.Select(p => new { p.Slot, p.ItemId }).ToList(),

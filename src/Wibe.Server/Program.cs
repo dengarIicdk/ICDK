@@ -52,13 +52,21 @@ internal static class Program
 
     internal static async Task HandleAsync(HttpListenerContext context)
     {
+        var path = context.Request.Url?.AbsolutePath ?? "/";
         try
         {
-            var path = context.Request.Url?.AbsolutePath ?? "/";
             var query = context.Request.QueryString;
 
             if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
             {
+                if (!IsSameOrigin(context))
+                {
+                    context.Response.StatusCode = 403;
+                    await WriteJsonAsync(context, new { ok = false, success = false, message = "запрос с чужой страницы отклонён" })
+                        .ConfigureAwait(false);
+                    return;
+                }
+
                 await HandleApiAsync(context, path, query).ConfigureAwait(false);
                 return;
             }
@@ -79,6 +87,27 @@ internal static class Program
             {
                 return;
             }
+
+            // Раньше ошибка обработчика оставляла пустой ответ 200, и интерфейс показывал
+            // «Unexpected end of JSON» вместо причины. Теперь отдаём тот же JSON-контракт.
+            if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    context.Response.StatusCode = 500;
+                    context.Response.ContentType = "application/json; charset=utf-8";
+                    await WriteJsonAsync(context, new
+                    {
+                        ok = false,
+                        success = false,
+                        message = "ошибка сервера: " + ex.Message,
+                    }).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // клиент уже отключился
+                }
+            }
         }
         finally
         {
@@ -91,6 +120,30 @@ internal static class Program
                 // клиент уже отключился
             }
         }
+    }
+
+    /// <summary>
+    /// Только своя страница: чужая вкладка в браузере не должна уметь собирать и ставить моды
+    /// через 127.0.0.1 (запросы без Origin — это curl, тесты и сама оболочка WebView2).
+    /// </summary>
+    private static bool IsSameOrigin(HttpListenerContext context)
+    {
+        var origin = context.Request.Headers["Origin"];
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            return true;
+        }
+
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var host = context.Request.Headers["Host"];
+        return string.Equals(uri.Host, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+               || (!string.IsNullOrWhiteSpace(host) &&
+                   string.Equals(host, uri.Authority, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task HandleApiAsync(HttpListenerContext context, string path, System.Collections.Specialized.NameValueCollection query)
@@ -155,6 +208,13 @@ internal static class Program
                 {
                     var body = await ReadJsonAsync(context).ConfigureAwait(false);
                     var folder = body?["folder"]?.GetValue<string>() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(folder))
+                    {
+                        context.Response.StatusCode = 400;
+                        await WriteJsonAsync(context, new { success = false, message = "нужен папка героя (folder)" }).ConfigureAwait(false);
+                        return;
+                    }
+
                     var picks = ParsePicks(body);
                     var styles = ParseStyles(body);
                     var rareTaunt = body?["rareTaunt"]?.GetValue<bool>() ?? false;
@@ -228,6 +288,24 @@ internal static class Program
                 }
 
                 await WriteJsonAsync(context, removed).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/repair":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                object repaired;
+                try
+                {
+                    repaired = state.RepairBase();
+                }
+                finally
+                {
+                    state.InstallGate.Release();
+                }
+
+                await WriteJsonAsync(context, repaired).ConfigureAwait(false);
                 return;
             }
 
@@ -522,7 +600,12 @@ internal static class Program
                 var build = await ReadJsonAsync(context).ConfigureAwait(false);
                 var picks = ParsePicks(build);
                 var folder = build?["folder"]?.GetValue<string>() ?? string.Empty;
-                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                if (!await state.InstallGate.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false))
+                {
+                    await WriteJsonAsync(context, new { success = false, message = "другая сборка ещё идёт, подожди пару секунд" }).ConfigureAwait(false);
+                    return;
+                }
+
                 object result;
                 try
                 {
@@ -646,6 +729,257 @@ internal static class Program
                 return;
             }
 
+            case "/api/library":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                if (!state.Ready || state.Install is null)
+                {
+                    await WriteJsonAsync(context, new { ok = false, message = state.Error ?? "приложение не готово" }).ConfigureAwait(false);
+                    return;
+                }
+
+                var library = ModLibrary.For(state.Install);
+                await WriteJsonAsync(context, new
+                {
+                    ok = true,
+                    folder = library.Folder,
+                    master = !library.MasterOff,
+                    mods = library.List().Select(p => new
+                    {
+                        p.Slot,
+                        p.FileName,
+                        p.Size,
+                        state = p.State.ToString().ToLowerInvariant(),
+                        p.Title,
+                        p.IsSession,
+                        p.Source,
+                    }).ToList(),
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/library/browse":
+            {
+                if (!string.Equals(context.Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.StatusCode = 405;
+                    return;
+                }
+
+                var picked = NativeFilePicker.Pick(state.Install?.GameDir);
+                await WriteJsonAsync(context, new
+                {
+                    success = picked is not null,
+                    path = picked,
+                    message = picked is null ? "выбор файла отменён" : picked,
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/library/import":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                if (state.Install is null)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = state.Error ?? "Dota 2 не найдена" }).ConfigureAwait(false);
+                    return;
+                }
+
+                var file = body?["path"]?.GetValue<string>() ?? string.Empty;
+                var title = body?["title"]?.GetValue<string>();
+                var priority = body?["priority"]?.GetValue<bool>() ?? false;
+                int? slot = body?["slot"] is { } slotNode && slotNode.GetValueKind() == JsonValueKind.Number
+                    ? slotNode.GetValue<int>()
+                    : null;
+
+                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                LibraryImport report;
+                try
+                {
+                    report = ModLibrary.For(state.Install).Import(file, title, priority, slot);
+                }
+                finally
+                {
+                    state.InstallGate.Release();
+                }
+
+                await WriteJsonAsync(context, new
+                {
+                    success = report.Success,
+                    message = report.Message,
+                    slot = report.Slot,
+                    kept = report.Kept,
+                    dropped = report.Dropped,
+                    warnings = report.Warnings,
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/library/toggle":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var slot = body?["slot"]?.GetValue<int>() ?? 0;
+                var on = body?["on"]?.GetValue<bool>() ?? true;
+                if (state.Install is null || slot == 0)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = "не указан слот" }).ConfigureAwait(false);
+                    return;
+                }
+
+                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                bool done;
+                try
+                {
+                    done = ModLibrary.For(state.Install).SetEnabled(slot, on);
+                }
+                finally
+                {
+                    state.InstallGate.Release();
+                }
+
+                await WriteJsonAsync(context, new
+                {
+                    success = done,
+                    message = done ? (on ? $"pak{slot:00} включён" : $"pak{slot:00} выключен") : $"pak{slot:00} не переключился",
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/library/master":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var on = body?["on"]?.GetValue<bool>() ?? true;
+                if (state.Install is null)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = "Dota 2 не найдена" }).ConfigureAwait(false);
+                    return;
+                }
+
+                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                bool done;
+                try
+                {
+                    done = ModLibrary.For(state.Install).SetMaster(on);
+                }
+                finally
+                {
+                    state.InstallGate.Release();
+                }
+
+                await WriteJsonAsync(context, new
+                {
+                    success = done,
+                    message = done ? (on ? "все моды включены" : "все моды выключены (.moff)") : "не удалось переключить",
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/library/remove":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var slot = body?["slot"]?.GetValue<int>() ?? 0;
+                if (state.Install is null || slot == 0)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = "не указан слот" }).ConfigureAwait(false);
+                    return;
+                }
+
+                await state.InstallGate.WaitAsync().ConfigureAwait(false);
+                bool done;
+                try
+                {
+                    done = ModLibrary.For(state.Install).Remove(slot);
+                }
+                finally
+                {
+                    state.InstallGate.Release();
+                }
+
+                await WriteJsonAsync(context, new
+                {
+                    success = done,
+                    message = done ? $"pak{slot:00} удалён" : $"pak{slot:00} не найден",
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            case "/api/catalog":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                var refresh = string.Equals(query["refresh"], "1", StringComparison.Ordinal);
+                var q = query["q"];
+                var cat = query["cat"];
+                try
+                {
+                    var index = await CatalogJobs.Catalog.LoadAsync(refresh, CancellationToken.None).ConfigureAwait(false);
+                    var rows = CatalogJobs.Catalog.Search(index, q, cat);
+                    var preview = previewBase(query["previewBase"]);
+                    await WriteJsonAsync(context, new
+                    {
+                        ok = true,
+                        source = index.SourceId,
+                        cached = index.FromCache,
+                        fetchedAt = index.FetchedAt.ToUnixTimeSeconds(),
+                        total = index.Mods.Count,
+                        categories = index.Categories,
+                        mods = rows.Select(m => new
+                        {
+                            key = m.Key,
+                            name = m.Name,
+                            category = m.Category,
+                            date = m.Date,
+                            priority = Wibe.Core.Catalog.CatalogPriority.IsPriority(m.Category),
+                            preview = previewOf(preview, m.Preview),
+                        }).ToList(),
+                        job = CatalogJobs.Snapshot(),
+                    }).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException)
+                {
+                    await WriteJsonAsync(context, new { ok = false, message = ex.Message }).ConfigureAwait(false);
+                }
+
+                return;
+            }
+
+            case "/api/catalog/job":
+                await WriteJsonAsync(context, CatalogJobs.Snapshot()).ConfigureAwait(false);
+                return;
+
+            case "/api/catalog/install":
+            {
+                await state.WhenReady.ConfigureAwait(false);
+                if (state.Install is null)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = state.Error ?? "Dota 2 не найдена" }).ConfigureAwait(false);
+                    return;
+                }
+
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var key = body?["key"]?.GetValue<string>() ?? string.Empty;
+                var index = CatalogJobs.Catalog.Current ?? await CatalogJobs.Catalog.LoadAsync(false, CancellationToken.None).ConfigureAwait(false);
+                var mod = index.Mods.FirstOrDefault(m => string.Equals(m.Key, key, StringComparison.OrdinalIgnoreCase));
+                if (mod is null)
+                {
+                    await WriteJsonAsync(context, new { success = false, message = "мод не найден в каталоге: " + key }).ConfigureAwait(false);
+                    return;
+                }
+
+                var source = CatalogJobs.Catalog.SourceOf(index.SourceId) ?? CatalogJobs.Catalog.Settings.Sources.First();
+                bool? priority = body?["priority"] is { } p && p.GetValueKind() is JsonValueKind.True or JsonValueKind.False
+                    ? p.GetValue<bool>()
+                    : null;
+                int? slot = body?["slot"] is { } s && s.GetValueKind() == JsonValueKind.Number ? s.GetValue<int>() : null;
+
+                var (started, message) = CatalogJobs.Start(mod, source, state.Install, priority, slot);
+                await WriteJsonAsync(context, new { success = started, message }).ConfigureAwait(false);
+                return;
+            }
+
             case "/api/quit":
                 await WriteJsonAsync(context, new { ok = true }).ConfigureAwait(false);
                 _ = Task.Run(() =>
@@ -659,6 +993,47 @@ internal static class Program
                 context.Response.StatusCode = 404;
                 return;
         }
+    }
+
+    private static string previewBase(string? over) =>
+        string.IsNullOrWhiteSpace(over) ? "https://dota2modmanager.com/mods/t/" : over!;
+
+    /// <summary>
+    /// Адрес превью: сайт каталога отдаёт картинки по слагу («Bare Brewmaster» →
+    /// /mods/t/bare-brewmaster.webp), поэтому имя приводится к нижнему регистру и дефисам.
+    /// </summary>
+    private static string? previewOf(string baseUrl, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var bare = name!.Trim();
+        if (bare.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+        {
+            bare = bare[..^".webp".Length];
+        }
+
+        var slug = new System.Text.StringBuilder(bare.Length);
+        foreach (var ch in bare.ToLowerInvariant())
+        {
+            if (ch is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                slug.Append(ch);
+            }
+            else if (ch is ' ' or '_' or '-' or '/')
+            {
+                if (slug.Length > 0 && slug[^1] != '-')
+                {
+                    slug.Append('-');
+                }
+            }
+            // всё остальное (апострофы, точки, скобки) выбрасывается: так делает сайт
+        }
+
+        var text = slug.ToString().Trim('-');
+        return text.Length == 0 ? null : baseUrl.TrimEnd('/') + "/" + text + ".webp";
     }
 
     private static Dictionary<string, int> ParseStyles(JsonNode? body)

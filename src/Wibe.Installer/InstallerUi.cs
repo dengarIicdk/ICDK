@@ -229,7 +229,7 @@ public static class InstallerUi
       <p>Лаунчер косметики и примерочная Dota 2</p>
     </div>
     <div class="spacer"></div>
-    <span class="badge" id="version">v1.4.2</span>
+    <span class="badge" id="version">v1.4.4</span>
     <div class="win">
       <button type="button" id="min" title="Свернуть">—</button>
       <button type="button" id="close" class="close" title="Закрыть">✕</button>

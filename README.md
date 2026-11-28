@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.2.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.2/ICDK_Setup_v1.4.2.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.4.4.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.4/ICDK_Setup_v1.4.4.exe)** (~644 МБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.2.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.4.4.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -46,6 +46,12 @@ dota_danish/maps/dota.vpk      ландшафт (если выбран)
 - **127 героев, 10 982 предмета** — каталог читается из пака игры и кэшируется по `buildid`.
 - **Примерка на много героев** сразу: сеты, арканы, личности, отдельные слоты, стили, насмешки.
 - **Один `pakNN_dir.vpk`** на всех выбранных героев — сборка через Rust-ядро (`mm-core`).
+- **Каталог с загрузкой**: JSON-каталог D2MM (или свой список), зеркала, проверка sha256,
+  установка в фоне с прогрессом — вкладка «Каталог» на странице «Моды».
+- **Библиотека модов** (как в Dota 2 Mod Manager): несколько независимых паков в свободных слотах
+  `pak03…pak99`, включение/выключение без удаления (`.off`), общий выключатель (`.moff`),
+  импорт готовых `.vpk`/`.zip`/папок с выбросом `scripts/**`, `gameinfo*`, `bin/**` —
+  страница «Моды» в шапке, см. [`docs/mods-library.md`](docs/mods-library.md).
 - **Иконки без интернета и без распаковки VPK**: готовый кэш `ICDK_AssetVault`
   (`temp/icons/icons_v10`, 12 871 PNG). Пак игры декодируется только если кэша нет.
 - **3D-примерка (Beta)** на three.js: тело героя и предметы берутся из `<vault>/meshes` и
@@ -127,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.2.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.4.4.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
@@ -218,6 +224,16 @@ publish.ps1            сборка релиза
 
 ## Журнал изменений
 
+### 1.4.4
+- Починка после старых сборок: в `game/dota` больше не остаются обрубки паков
+  (`pak01_dir_135.vpk`, `pak02_*`), из-за которых игра падала с
+  `FATAL ERROR: Error reading from loaded packed store`. Чистка идёт при старте,
+  перед каждым запуском игры и по кнопке **«Починить паки»**.
+- Если `console.log` содержит такое падение, лаунчер прямым текстом пишет, на каком паке
+  упал и что делать: «Починить паки», затем проверка целостности в Steam.
+- Новые тесты `GameRepairTests`: лишним считается только наш мусор, `pak01_dir.vpk`
+  и `pak01_NNN.vpk` от Valve не трогаются никогда.
+
 ### 1.4.2
 - `dota_danish/pak01_*` — официальная озвучка под родными именами; наш мод — `pak02_dir.vpk`
   (исправлен `FATAL ERROR … pak02_135.vpk`).
@@ -235,3 +251,6 @@ publish.ps1            сборка релиза
 
 ### 1.3.x
 - Свой установщик вместо Inno Setup, WebView2, payload в хвосте.
+
+Проверка лаунчера и список найденных багов: [`docs/REVIEW.ru.md`](docs/REVIEW.ru.md).
+Живые прогоны: `smoke.js` (маршруты + ошибки JS) и `measure.js` (геометрия через CDP).
