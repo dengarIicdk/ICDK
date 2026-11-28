@@ -949,7 +949,7 @@ const SLOT_RU = {
   body: 'Тело', weapon: 'Оружие', offhand_weapon: 'Вторая рука', off_hand: 'Вторая рука', head: 'Голова',
   armor: 'Доспех', arms: 'Руки', belt: 'Пояс', shoulder: 'Плечи', back: 'Спина',
   mount: 'Ездовое', legs: 'Ноги', tail: 'Хвост', wings: 'Крылья', neck: 'Шея',
-  pet: 'Питомец', summon: 'Питомец', misc: 'Разное', taunt: 'Насмешка',
+  pet: 'Питомцы', summon: 'Питомцы', misc: 'Разное', taunt: 'Насмешка',
   shield: 'Щит', quiver: 'Колчан', gloves: 'Перчатки', costume: 'Костюм', banners: 'Знамена', flask: 'Фляга',
   voice: 'Голос', ability: 'Эффекты', set: 'Сет', summon_persona_1: 'Питомцы',
   body_head: 'Голова', weapon2: 'Оружие', offhand_weapon2: 'Вторая рука', hero_base: 'База героя',
@@ -1266,7 +1266,7 @@ const SECTION_RU = {
   'armor (kid)': 'Доспех', 'arms (kid)': 'Руки', 'back (kid)': 'Спина',
   'head (kid)': 'Голова', 'shoulder (kid)': 'Плечи', 'taunt (kid)': 'Насмешка',
   'voice (kid)': 'Голос', 'forge spirit (kid)': 'Дух кузни',
-  'tiny armor': 'Доспех Тайни', 'tiny head': 'Голова Тайни',
+  'tiny armor': 'Доспех', 'tiny head': 'Голова',
   bazooka: 'Базука', barrel: 'Бочка', boar: 'Вепрь', 'burning army': 'Горящая армия',
   cart: 'Телега', claws: 'Когти', demon: 'Демон', eidolons: 'Эйдолоны',
   'evil purse': 'Злая сумка', familiars: 'Фамильяры', fist: 'Кулак', flask: 'Фляга',
@@ -1297,6 +1297,30 @@ const SECTION_SLOT = {
   'off-hand': 'off_hand', 'offhand': 'off_hand', 'offhand (persona)': 'off_hand',
   'shuolder': 'shoulder', 'shoulders': 'shoulder', 'shoulder (persona)': 'shoulder',
   'hero base': 'body',
+  // питомцы и призываемые юниты: у каждого героя своя папка, раздел один
+  'boar': 'summon', 'hawk': 'summon', 'wolves': 'summon', 'spirit bear': 'summon',
+  'serpent wards': 'summon', 'plague wards': 'summon', 'spiderling': 'summon',
+  'eidolons': 'summon', 'familiars': 'summon', 'death ward': 'summon',
+  'forge spirit': 'summon', 'forge spirit (kid)': 'summon', 'healing ward': 'summon',
+  'nether ward': 'summon', 'treants': 'summon', 'stone remnant': 'summon',
+  'golem': 'summon', 'flesh golem': 'summon', 'demon': 'summon',
+  'burning army': 'summon', 'spirits': 'summon',
+  // косметика способностей и ульты
+  'supernova': 'ability', 'proximity mine': 'ability', 'power cogs': 'ability',
+  'squee': 'ability', 'ability ultimate': 'ability', 'ability4': 'ability',
+  'rocket flare': 'ability',
+  // части тела и прочее, что скриншоты назвали своими словами
+  'tiny head': 'head', 'tiny armor': 'armor', 'tiny': 'body',
+  'left head': 'head', 'right head': 'head', 'heads': 'head',
+  'left arm': 'arms', 'right arm': 'arms',
+  'antennae': 'head', 'beard': 'head', 'propeller': 'head', 'tusks': 'head', 'mane': 'head',
+  'bazooka': 'weapon', 'gunt': 'weapon', 'claws': 'weapon', 'totem': 'weapon',
+  'spoon': 'weapon', 'missle compartment': 'weapon', 'barrel': 'off_hand',
+  'stringer limbs': 'arms', 'fist': 'arms', 'gloves': 'arms',
+  'wings': 'back', 'quiver': 'off_hand', 'lantern': 'off_hand', 'shield': 'off_hand',
+  'flask': 'off_hand',
+  'banners': 'misc', 'sign': 'misc', 'spleen': 'misc', 'cart': 'misc',
+  'evil purse': 'misc', 'crystals': 'misc',
 };
 
 function sectionSlot(name) {
@@ -1463,6 +1487,7 @@ const SLOT_KEYS = [
   [/питом|курьер|courier|pet/i, 'courier'],
   [/ноги|обувь|legs|boots/i, 'legs'],
   [/музык|music|mega/i, 'music'],
+  [/эффект|ability|скилл/i, 'ability'],
 ];
 function shelfKey(shelf) {
   const probe = `${shelf?.id || ''} ${shelf?.title || ''} ${shelf?.key || ''}`.toLowerCase();
