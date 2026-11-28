@@ -27,8 +27,8 @@ public sealed class SixTargetedFixesTests
         Assert.Equal("Eminence of Ristul", card.Name);
         Assert.Equal("back", card.Slot);
         Assert.Equal(2, card.Styles);
-        Assert.StartsWith("/api/crop?path=items/Queen%20Of%20Pain/Back/", card.Art);
-        Assert.True(File.Exists(Path.Combine(HeroFolderCatalog.Root!, "..", "crops", "items", "Queen Of Pain", "Back", "12930.png")));
+        // Карточки теперь ссылаются на иконку из пака игры (pak01_dir.vpk), а не на кроп скриншота.
+        Assert.StartsWith("/api/img?inv=", card.Art);
     }
 
     [Fact]
@@ -37,7 +37,8 @@ public sealed class SixTargetedFixesTests
         var card = Assert.Single(Cards("Io", "Head"), c => c.Id == 9235);
         Assert.Equal("Benevolent Companion", card.Name);
         Assert.Equal("head", card.Slot);
-        Assert.StartsWith("/api/crop?path=items/Io/Head/", card.Art);
+        // Иконка из пака игры вместо кропа скриншота.
+        Assert.StartsWith("/api/img?inv=", card.Art);
     }
 
     [Fact]

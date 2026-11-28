@@ -314,6 +314,11 @@ public static class ItemsGameParser
         ItemBuilder? current = null;
         var styles = new List<(string Name, string Model)>();
 
+        // Слоты префабов: тысячи предметов не имеют своего item_slot и берут его из
+        // префаба («wearable» → weapon, «taunt» → taunt). Без этой карты они
+        // оставались с пустым слотом и попадали на полку «Тело».
+        var prefabs = new Dictionary<string, (string? Slot, string? Parent)>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var rawLine in text.Split('\n'))
         {
             var line = rawLine.Trim();
@@ -350,7 +355,7 @@ public static class ItemsGameParser
                 {
                     if (path.Count == 3)
                     {
-                        Flush(current, styles, result);
+                        Flush(current, styles, result, prefabs);
                         current = null;
                         styles.Clear();
                     }
@@ -372,6 +377,24 @@ public static class ItemsGameParser
             if (value is null)
             {
                 pendingKey = key;
+                continue;
+            }
+
+            if (path.Count == 3 && path[1] == "prefabs")
+            {
+                // Раздел prefabs идёт в файле до items, поэтому к моменту Flush
+                // вся карта уже собрана.
+                var prefabName = path[2];
+                prefabs.TryGetValue(prefabName, out var pf);
+                if (key == "item_slot")
+                {
+                    prefabs[prefabName] = (value, pf.Parent);
+                }
+                else if (key == "prefab")
+                {
+                    prefabs[prefabName] = (pf.Slot, value);
+                }
+
                 continue;
             }
 
@@ -421,8 +444,16 @@ public static class ItemsGameParser
         return result;
     }
 
-    private static void Flush(ItemBuilder builder, List<(string Name, string Model)> styles, List<EconItem> output)
+    private static void Flush(
+        ItemBuilder builder,
+        List<(string Name, string Model)> styles,
+        List<EconItem> output,
+        Dictionary<string, (string? Slot, string? Parent)> prefabs)
     {
+        // Слот предмета: свой item_slot, иначе по цепочке префабов
+        // (wearable → weapon; у префаба может быть свой prefab-родитель).
+        var slot = ResolveSlot(builder.Slot, builder.Prefab, prefabs);
+
         if (string.Equals(builder.Prefab, "bundle", StringComparison.OrdinalIgnoreCase))
         {
             output.Add(new EconItem
@@ -430,7 +461,7 @@ public static class ItemsGameParser
                 Id = builder.Id,
                 Name = builder.Name,
                 Prefab = builder.Prefab,
-                Slot = builder.Slot,
+                Slot = slot,
                 Image = builder.Image,
                 Rarity = builder.Rarity,
                 BundleNames = builder.BundleNames.ToList(),
@@ -473,7 +504,7 @@ public static class ItemsGameParser
             Id = builder.Id,
             Name = builder.Name,
             Prefab = builder.Prefab,
-            Slot = builder.Slot,
+            Slot = slot,
             Model = builder.Model,
             Image = builder.Image,
             Rarity = builder.Rarity,
@@ -496,7 +527,7 @@ public static class ItemsGameParser
                 Id = builder.Id,
                 Name = builder.Name,
                 Prefab = builder.Prefab,
-                Slot = builder.Slot,
+                Slot = slot,
                 Model = model,
                 Image = builder.Image,
                 Rarity = builder.Rarity,
@@ -584,6 +615,41 @@ public static class ItemsGameParser
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// Слот предмета: свой item_slot, иначе по цепочке префабов. У префаба может быть
+    /// свой prefab-родитель («default_item» наследует «wearable»), идём вверх с защитой
+    /// от циклов.
+    /// </summary>
+    private static string ResolveSlot(
+        string slot,
+        string? prefab,
+        Dictionary<string, (string? Slot, string? Parent)> prefabs)
+    {
+        if (slot.Length > 0)
+        {
+            return slot;
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var current = prefab;
+        while (!string.IsNullOrEmpty(current) && seen.Add(current))
+        {
+            if (!prefabs.TryGetValue(current, out var pf))
+            {
+                break;
+            }
+
+            if (!string.IsNullOrEmpty(pf.Slot))
+            {
+                return pf.Slot;
+            }
+
+            current = pf.Parent;
+        }
+
+        return slot;
     }
 
     private sealed class ItemBuilder
