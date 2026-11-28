@@ -126,7 +126,7 @@ def card_art(image, slug, slot):
     # У костюмов (Diretide Shimmer) и наборов иконка — тёмный баннер: на карточке
     # он выглядит пустым. Для них берём портрет героя, остальным — иконку из пака.
     if slot == "costume" or image.startswith("econ/sets/") or image.startswith("econ/heroes/"):
-        return "/api/crop?path=heroes/" + urllib.parse.quote(slug, safe="") + ".jpg"
+        return "/api/img?hero=" + urllib.parse.quote(slug, safe="") + "&kind=crop"
     return "/api/vpk-icon?inv=" + urllib.parse.quote(image, safe="")
 
 
