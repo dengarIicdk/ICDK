@@ -80,7 +80,7 @@ public sealed class HeroSetService
         ["belt"] = "Пояс",
         ["back"] = "Спина",
         ["neck"] = "Шея",
-        ["misc"] = "Прочее",
+        ["misc"] = "Разное",
         ["taunt"] = "Насмешка",
         ["courier"] = "Курьер",
         ["ward"] = "Вард",
@@ -88,6 +88,24 @@ public sealed class HeroSetService
         ["mount"] = "Ездовое",
         ["tail"] = "Хвост",
         ["gloves"] = "Перчатки",
+        ["summon"] = "Питомцы",
+        ["pet"] = "Питомцы",
+        ["body_head"] = "Голова",
+        ["weapon2"] = "Оружие",
+        ["offhand_weapon2"] = "Вторая рука",
+        ["wings"] = "Крылья",
+        ["quiver"] = "Колчан",
+        ["shield"] = "Щит",
+        ["costume"] = "Костюм",
+        ["shapeshift"] = "Оборотень",
+        ["ability"] = "Эффекты",
+        ["ability2"] = "Эффекты",
+        ["ability3"] = "Эффекты",
+        ["ability4"] = "Эффекты",
+        ["ability_ultimate"] = "Эффекты",
+        ["ambient_effects"] = "Окружающие эффекты",
+        ["hero_base"] = "База героя",
+        ["persona_selector"] = "Личность",
     };
 
     private readonly DotaInstallation _install;
@@ -546,7 +564,7 @@ public sealed class HeroSetService
                 used.Add(entry.Item.Id);
             }
 
-            shelves.Add(new ShelfDto("arcana", "Arcana и личности", "arcana", arcana
+            shelves.Add(new ShelfDto("arcana", "Арканы и личности", "arcana", arcana
                 .OrderByDescending(x => Rank(x.Item.Rarity))
                 .Select(x => ToShelf(heroKey, x.Slot, x.Item, slots))
                 .ToList()));
@@ -567,7 +585,7 @@ public sealed class HeroSetService
                 used.Add(entry.Item.Id);
             }
 
-            shelves.Add(new ShelfDto("immortal", "Immortal", "immortal", immortal
+            shelves.Add(new ShelfDto("immortal", "Иммортал", "immortal", immortal
                 .OrderByDescending(x => Rank(x.Item.Rarity))
                 .Select(x => ToShelf(heroKey, x.Slot, x.Item, slots))
                 .ToList()));
@@ -592,8 +610,91 @@ public sealed class HeroSetService
             shelves.Add(new ShelfDto(id, slot.Label, "slot", rest));
         }
 
-        return shelves;
+        // Полки идут в одном и том же порядке у всех героев: сначала наборы, арканы и
+        // имморталы, затем слоты от головы вниз. Без этого вкладки прыгали по экрану:
+        // у одного героя «Пояс» стоял первым, у другого — последним.
+        return MergeSlotShelves(shelves)
+            .OrderBy(s => ShelfOrder(s.Id))
+            .ToList();
     }
+
+    /// <summary>
+    /// Склеивает полки родственных слотов: у персон один и тот же предмет живёт под
+    /// <c>head_persona_1</c> и <c>head</c>, из-за чего появлялись две вкладки «Голова».
+    /// </summary>
+    private static List<ShelfDto> MergeSlotShelves(List<ShelfDto> shelves)
+    {
+        var merged = new List<ShelfDto>();
+        var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var shelf in shelves)
+        {
+            var isSlot = shelf.Id.StartsWith("slot:", StringComparison.OrdinalIgnoreCase);
+            var key = isSlot ? "slot:" + NormalizeSlot(shelf.Id[5..]) : shelf.Id;
+            if (index.TryGetValue(key, out var at))
+            {
+                merged[at] = merged[at] with { Items = merged[at].Items.Concat(shelf.Items).ToList() };
+                continue;
+            }
+
+            index[key] = merged.Count;
+            merged.Add(isSlot ? shelf with { Id = key } : shelf);
+        }
+
+        return merged;
+    }
+
+    /// <summary>Единый порядок полок героя: фиксированные разделы, затем слоты.</summary>
+    private static int ShelfOrder(string id)
+    {
+        var key = id.StartsWith("slot:", StringComparison.OrdinalIgnoreCase) ? id[5..] : id;
+        return ShelfRank.TryGetValue(NormalizeSlot(key), out var rank) ? rank : 900;
+    }
+
+    private static string NormalizeSlot(string slot)
+    {
+        var plain = slot;
+        var at = plain.IndexOf("_persona_", StringComparison.OrdinalIgnoreCase);
+        if (at > 0)
+        {
+            plain = plain[..at];
+        }
+
+        return plain.ToLowerInvariant();
+    }
+
+    /// <summary>Канонический порядок разделов: 0–99 фиксированные, 100+ слоты.</summary>
+    private static readonly Dictionary<string, int> ShelfRank = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["sets"] = 0,
+        ["arcana"] = 1,
+        ["immortal"] = 2,
+        ["body"] = 100,
+        ["head"] = 101,
+        ["body_head"] = 101,
+        ["hair"] = 102,
+        ["weapon"] = 110,
+        ["weapon2"] = 111,
+        ["offhand_weapon"] = 112,
+        ["offhand_weapon2"] = 113,
+        ["arms"] = 120,
+        ["armor"] = 130,
+        ["shoulder"] = 140,
+        ["shoulders"] = 140,
+        ["back"] = 150,
+        ["belt"] = 160,
+        ["legs"] = 170,
+        ["gloves"] = 175,
+        ["neck"] = 180,
+        ["tail"] = 190,
+        ["mount"] = 200,
+        ["summon"] = 210,
+        ["pet"] = 210,
+        ["taunt"] = 220,
+        ["voice"] = 230,
+        ["costume"] = 240,
+        ["shapeshift"] = 250,
+        ["misc"] = 260,
+    };
 
     private ShelfItemDto ToShelf(string heroKey, SetSlotDto slot, SetItemDto item, IReadOnlyList<SetSlotDto> slots)
     {
@@ -969,7 +1070,19 @@ public sealed class HeroSetService
             Math.Max(item.Styles, HeroBaseFixesProvider.Find(item.Id, item.Hero)?.Styles ?? 1));
     }
 
-    private static string Label(string slot) => SlotLabels.TryGetValue(slot, out var label) ? label : slot;
+    private static string Label(string slot)
+    {
+        if (SlotLabels.TryGetValue(slot, out var exact))
+        {
+            return exact;
+        }
+
+        // У персон слот называется head_persona_1, arms_persona_1… — на вкладке
+        // должно стоять «Голова», а не сырое имя слота.
+        var at = slot.IndexOf("_persona_", StringComparison.OrdinalIgnoreCase);
+        var plain = at > 0 ? slot[..at] : slot;
+        return SlotLabels.TryGetValue(plain, out var label) ? label : slot;
+    }
 
     private static string Short(string folder) => folder.StartsWith("npc_dota_hero", StringComparison.OrdinalIgnoreCase)
         ? folder["npc_dota_hero_".Length..]

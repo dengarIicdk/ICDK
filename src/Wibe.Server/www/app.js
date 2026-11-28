@@ -951,7 +951,10 @@ const SLOT_RU = {
   mount: 'Ездовое', legs: 'Ноги', tail: 'Хвост', wings: 'Крылья', neck: 'Шея',
   pet: 'Питомец', summon: 'Питомец', misc: 'Разное', taunt: 'Насмешка',
   shield: 'Щит', quiver: 'Колчан', gloves: 'Перчатки', costume: 'Костюм', banners: 'Знамена', flask: 'Фляга',
-  voice: 'Голос', ability: 'Эффект', set: 'Сет', summon_persona_1: 'Питомец',
+  voice: 'Голос', ability: 'Эффекты', set: 'Сет', summon_persona_1: 'Питомцы',
+  body_head: 'Голова', weapon2: 'Оружие', offhand_weapon2: 'Вторая рука', hero_base: 'База героя',
+  persona_selector: 'Личность', shapeshift: 'Оборотень', ability2: 'Эффекты', ability3: 'Эффекты',
+  ability4: 'Эффекты', ability_ultimate: 'Эффекты', ambient_effects: 'Окружающие эффекты',
 };
 
 function allSlotsFor(data) {
@@ -1217,11 +1220,23 @@ function shelfLabel(id) {
 /** Название вкладки раздела: те же разделы, что в игре, и без повторов. */
 function tabTitle(shelf) {
   const key = shelfKey(shelf);
-  if (key === 'arcana') return '★ Аркана';
+  // Заголовки приводим к одному виду: у части героев полки приходят из JSON
+  // скриншотов магазина с английскими названиями («Immortal», «Sets»).
+  if (key === 'arcana') return '★ Арканы и личности';
   if (key === 'sets') return 'Сеты';
+  if (key === 'immortal') return 'Иммортал';
   if (key === 'extras') return 'Доп. слоты';
-  if (key === 'immortal') return 'Immortal';
-  return shelf.title;
+  const title = String(shelf.title || '');
+  // Слоты-синонимы из каталога: «Левая рука» — это «Руки», «Правая рука» — «Вторая рука».
+  if (/^(левая|left) ру?ка/i.test(title)) return 'Руки';
+  if (/^(правая|right) ру?ка/i.test(title)) return 'Вторая рука';
+  // В JSON скриншотов магазина заголовок иногда тащит лишнее слово
+  // («Голова Тащина», «Доспех Тащина») — оставляем только название слота.
+  const SLOT_WORDS = ['Вторая рука', 'Эффекты способностей', 'Перчатки', 'Ездовое', 'Питомцы',
+    'Насмешка', 'Оборотень', 'Оружие', 'Доспех', 'Плечи', 'Спина', 'Голова', 'Руки', 'Пояс',
+    'Ноги', 'Шея', 'Хвост', 'Голос', 'Костюм', 'Тело', 'Фляга', 'Разное', 'Флаг'];
+  const word = SLOT_WORDS.find((known) => title.startsWith(known));
+  return word || shelf.title;
 }
 
 function artCandidates(item) {
@@ -1606,23 +1621,73 @@ function renderShelves(data) {
   // Одна вкладка на раздел, без дублей: ★ Аркана, Сеты, доп. слоты, Immortal, затем слоты.
   // Порядок вкладок: сначала арканы/сеты, потом слоты в привычном порядке,
   // чтобы «Голова» не уезжала в конец списка из-за порядка ответа сервера.
-  const SLOT_ORDER = ['arcana', 'sets', 'extras', 'immortal', 'weapon', 'offhand_weapon', 'head',
-    'shoulder', 'back', 'arms', 'legs', 'belt', 'armor', 'taunt', 'courier', 'ability'];
-  const tabRank = (shelf) => {
-    const key = shelfKey(shelf);
-    const index = SLOT_ORDER.indexOf(key);
-    return index < 0 ? SLOT_ORDER.length : index;
+  // Единый порядок разделов: наборы, затем слоты от головы вниз, прочее последним.
+  // Сервер отдаёт полки по-разному (для части героев они приходят из JSON скриншотов),
+  // поэтому порядок наводим здесь — иначе у каждого героя вкладки шли по-своему.
+  const SLOT_ORDER = ['sets', 'arcana', 'immortal', 'extras', 'body', 'head', 'weapon',
+    'offhand_weapon', 'arms', 'armor', 'shoulder', 'back', 'belt', 'legs', 'gloves', 'neck',
+    'tail', 'mount', 'summon', 'taunt', 'voice', 'costume', 'shapeshift', 'ability', 'misc'];
+  // Ранжируем по русскому названию раздела: у части героев полки приходят из JSON
+  // магазина, и их ключи (slot:body, «Тело») не совпадают с ключами слотов items_game.
+  const SECTION_ORDER_RU = ['сеты', 'арканы и личности', 'иммортал', 'доп. слоты', 'тело',
+    'голова', 'оружие', 'вторая рука', 'руки', 'доспех', 'плечи', 'спина', 'пояс', 'ноги',
+    'перчатки', 'шея', 'хвост', 'ездовое', 'питомцы', 'насмешка', 'голос', 'костюм',
+    'оборотень', 'эффекты способностей', 'флаг', 'фляга', 'разное'];
+  const sectionRank = (shelf) => {
+    let title = String(tabTitle(shelf)).replace(/^★\s*/, '').trim().toLowerCase();
+    if (/бессмерт|immortal/.test(title)) title = 'иммортал';
+    if (/^готовые сеты$|^сеты$/.test(title)) title = 'сеты';
+    if (title.startsWith('питом')) title = 'питомцы';
+    if (/левая рука|левая/.test(title)) title = 'руки';
+    if (/правая рука/.test(title)) title = 'вторая рука';
+    let index = SECTION_ORDER_RU.indexOf(title);
+    if (index < 0) index = SECTION_ORDER_RU.findIndex((known) => title.includes(known));
+    return index < 0 ? SECTION_ORDER_RU.length : index;
   };
-  const pills = shelves
+  const tabRank = sectionRank;
+  let pills = shelves
     .filter((shelf) => shelfKey(shelf) !== 'persona_selector')
     .sort((a, b) => tabRank(a) - tabRank(b));
-  const tabs = pills.map((shelf) => {
-    const active = shelf.id === current.id;
-    return `<button class="shelf-tab ${active ? 'active' : ''}" data-shelf="${esc(shelf.id)}">
-      ${esc(tabTitle(shelf))}<span>${shelf.items.length}</span></button>`;
-  }).join('');
 
-  const cards = current.items.map((item) => {
+  // Склеиваем полки с одинаковым названием: у Pudge «Левая рука» и «Руки» —
+  // это один раздел, две вкладки с одним смыслом только путали.
+  {
+    const merged = [];
+    const byTitle = new Map();
+    for (const shelf of pills) {
+      const title = tabTitle(shelf);
+      const seen = byTitle.get(title);
+      if (seen) { seen.items = seen.items.concat(shelf.items || []); continue; }
+      const copy = { ...shelf, items: [...(shelf.items || [])] };
+      byTitle.set(title, copy);
+      merged.push(copy);
+    }
+    pills = merged;
+  }
+  // Навигация по разделам — вертикальный список, а не лента вкладок: у героя
+  // бывает 20+ разделов, и в одну строку они не влезают (лента уезжала за край).
+  // Группы навигации: порядок внутри группы — тот, что отдал сервер (он уже
+  // канонический: наборы → арканы → иммортал → слоты от головы вниз).
+  const navButton = (shelf) => `<button class="nav-item ${shelf.id === current.id ? 'active' : ''}"
+      data-shelf="${esc(shelf.id)}"><i></i><b>${esc(tabTitle(shelf))}</b><span>${shelf.items.length}</span></button>`;
+  const GROUPS = [['Наборы', []], ['Слоты', []], ['Прочее', []]];
+  for (const shelf of pills) {
+    const key = shelfKey(shelf);
+    const title = (key === 'sets' || key === 'arcana' || key === 'immortal' || key === 'extras') ? 'Наборы'
+      : key === 'misc' ? 'Прочее' : 'Слоты';
+    GROUPS.find(([name]) => name === title)[1].push(shelf);
+  }
+  const navHtml = GROUPS.filter(([, list]) => list.length)
+    .map(([title, list]) => `<div class="nav-group"><div class="nav-title">${title}</div>${list.map(navButton).join('')}</div>`)
+    .join('');
+
+  // Поиск по названию внутри раздела: у Pudge 35 голов, листать их руками — боль.
+  const query = (state.query || '').trim().toLowerCase();
+  const visible = query
+    ? current.items.filter((item) => String(item.name || '').toLowerCase().includes(query))
+    : current.items;
+
+  const cards = visible.map((item) => {
     const isBundle = Array.isArray(item.bundle) && item.bundle.length > 0;
     const isBase = Array.isArray(item.parts) && item.parts.length > 0;
     const selected = isBundle
@@ -1663,15 +1728,21 @@ function renderShelves(data) {
     : '';
 
   container.innerHTML = `
-    <div class="shelf-tabs">${tabs}</div>
-    <section class="shelf">
-      <div class="slot-head">
-        <div><h2>${esc(current.title)} <span class="slot-count">${current.items.length}</span></h2><p>${plan.persona ? 'только предметы этой Личности' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}</p></div>
-        <div class="spacer"></div>
-        ${toggle}${tauntToggle}
-      </div>
-      <div class="items-row ${current.id === 'arcana' ? 'arcana-row' : ''}">${cards || '<div class="empty">Нет предметов для свободных слотов — сними часть арканы или нажми «Все предметы».</div>'}</div>
-    </section>`;
+    <div class="sections-shell">
+      <aside class="sections-nav">
+        ${navHtml}
+      </aside>
+      <section class="sections-body">
+        <div class="slot-head">
+          <div><h2>${esc(current.title)} <span class="slot-count">${current.items.length}</span></h2><p>${plan.persona ? 'только предметы этой Личности' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}</p></div>
+          <div class="spacer"></div>
+          <input class="section-search" id="section-search" type="search" autocomplete="off"
+                 placeholder="Поиск предмета…" value="${esc(state.query || '')}">
+          ${toggle}${tauntToggle}
+        </div>
+        <div class="items-row ${current.id === 'arcana' ? 'arcana-row' : ''}">${cards || `<div class="empty">${query ? 'Ничего не нашлось по запросу «' + esc(state.query) + '».' : 'Нет предметов для свободных слотов — сними часть арканы или нажми «Все предметы».'}</div>`}</div>
+      </section>
+    </div>`;
 
   const tauntSwitch = $('#taunt-rare');
   if (tauntSwitch) {
@@ -1693,11 +1764,28 @@ function renderShelves(data) {
     };
   }
 
-  for (const tab of container.querySelectorAll('.shelf-tab')) {
+  for (const tab of container.querySelectorAll('.shelf-tab, .nav-item')) {
     tab.addEventListener('click', () => {
       state.shelf = tab.dataset.shelf;
       renderShelves(data);
     });
+  }
+
+  const search = $('#section-search');
+  if (search) {
+    search.oninput = () => {
+      state.query = search.value;
+      const at = search.selectionStart;
+      renderShelves(data);
+      const again = $('#section-search');
+      if (again) {
+        again.focus();
+        try { again.setSelectionRange(at, at); } catch { /* type=search в WebView2 */ }
+      }
+    };
+    search.onkeydown = (event) => {
+      if (event.key === 'Escape') { state.query = ''; renderShelves(data); }
+    };
   }
 
   const choose = (item, styleIndex) => {
