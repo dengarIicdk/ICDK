@@ -28,10 +28,11 @@ internal sealed class ServerHost : IDisposable
     /// <summary>Поднимает сервер на первом свободном порту, или null, если все заняты.</summary>
     public static ServerHost? Start()
     {
-        var listener = new HttpListener();
         for (var candidate = FirstPort; candidate <= LastPort; candidate++)
         {
-            listener.Prefixes.Clear();
+            // Свежий слушатель на каждую попытку: после неудачного Start() HttpListener
+            // уже освобождён, и повторный доступ к Prefixes роняет всё приложение.
+            var listener = new HttpListener();
             listener.Prefixes.Add($"http://127.0.0.1:{candidate}/");
             try
             {
@@ -44,6 +45,7 @@ internal sealed class ServerHost : IDisposable
             catch (HttpListenerException)
             {
                 // порт занят — пробуем следующий
+                try { listener.Close(); } catch (ObjectDisposedException) { }
             }
         }
 

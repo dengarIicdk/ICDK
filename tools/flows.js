@@ -98,11 +98,21 @@ const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging
     await sleep(700);
   };
 
+  // Разделы героя с 5 декабря — вертикальный рейс .nav-item, а не лента .shelf-tab.
+  // Ищем по обоим, чтобы сценарий не врал «нет вкладки», когда разметку поменяли.
+  const clickShelf = (pattern) => ev(`(() => {
+    const re = new RegExp(${JSON.stringify(pattern)}, 'i');
+    const t = [...document.querySelectorAll('.nav-item, .shelf-tab')].find((x) => re.test(x.textContent));
+    if (!t) return false;
+    t.click();
+    return true;
+  })()`);
+
   const arcana = async (hero) => {
     await goto(`${base}/#/hero/${hero}`, 3200);
     await resetHero(hero);
     await check(`${hero}: аркана надевается`, async () => {
-      const ok = await ev(`(() => { const t=[...document.querySelectorAll('.shelf-tab')].find(x=>/аркан/i.test(x.textContent)); t?.click(); return !!t; })()`);
+      const ok = await clickShelf('аркан');
       if (!ok) return 'нет вкладки аркан';
       await sleep(700);
       await ev(`document.querySelector('.items-row .item')?.click()`);
@@ -153,7 +163,7 @@ const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging
   await goto(`${base}/#/hero/drow_ranger`, 3200);
   await resetHero('drow_ranger');
   await check('крестик в «Надето» снимает вещь', async () => {
-    const ok = await ev(`(() => { const t=[...document.querySelectorAll('.shelf-tab')].find(x=>/аркан/i.test(x.textContent)); t?.click(); return !!t; })()`);
+    const ok = await clickShelf('аркан');
     if (!ok) return 'нет вкладки аркан';
     await sleep(700);
     await ev(`document.querySelector('.items-row .item')?.click()`);
@@ -171,7 +181,7 @@ const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging
   await goto(`${base}/#/hero/drow_ranger`, 3200);
   await resetHero('drow_ranger');
   await check('пресет: сохранить → снять → загрузить', async () => {
-    await ev(`(() => { const t=[...document.querySelectorAll('.shelf-tab')].find(x=>/аркан/i.test(x.textContent)); t?.click(); return !!t; })()`);
+    await clickShelf('аркан');
     await sleep(700);
     await ev(`document.querySelector('.items-row .item')?.click()`);
     await sleep(1200);
