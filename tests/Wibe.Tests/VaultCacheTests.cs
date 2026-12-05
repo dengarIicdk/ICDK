@@ -1,6 +1,7 @@
 using Wibe.Core.Cache;
 using Wibe.Installer;
 using Wibe.Server;
+using InstallerProgram = Wibe.Installer.Program;
 using Xunit;
 
 namespace Wibe.Tests;
@@ -16,14 +17,14 @@ public sealed class VaultCacheTests
     [Fact]
     public void Installer_defaults_to_a_ready_vault_on_any_drive()
     {
-        var ready = Program.Options.ReadyVault();
+        var ready = InstallerProgram.Options.ReadyVault();
         if (ready is null)
         {
             return; // на этой машине готового кэша нет — проверять нечего
         }
 
         Assert.Equal("ICDK_AssetVault", Path.GetFileName(ready.TrimEnd(Path.DirectorySeparatorChar)));
-        Assert.Equal(ready, Program.Options.DefaultCachePath());
+        Assert.Equal(ready, InstallerProgram.Options.DefaultCachePath());
     }
 
     [Fact]

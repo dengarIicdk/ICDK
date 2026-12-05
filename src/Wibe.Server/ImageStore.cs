@@ -397,7 +397,8 @@ public sealed class IconJob
         var ready = ImageStore.VaultIconCount;
         if (ready > 1_000)
         {
-            // Готовый AssetVault полностью закрывает иконки: пак игры даже не открываем.
+            // Готовый AssetVault закрывает почти всё; чего в нём нет (новые сеты, личности),
+            // добирает /api/img по требованию через VpkIconService — без распаковки 23 000 иконок.
             ImageStore.LoadIndex(buildId);
             _phase = "готовый кэш";
             _message = $"иконки из AssetVault: {ready}, распаковка пака не нужна";

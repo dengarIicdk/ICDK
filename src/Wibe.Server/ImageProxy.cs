@@ -33,8 +33,8 @@ internal static class ImageProxy
 
     public const string PlaceholderType = "image/svg+xml";
 
-    /// <summary>Иконка предмета: локальный PNG из VPK, иначе заглушка. Никаких сетевых запросов.</summary>
-    public static Task<(byte[] Bytes, string ContentType)> GetAsync(
+    /// <summary>Иконка предмета: локальный PNG из VPK, иначе — по требованию из пака, иначе заглушка.</summary>
+    public static async Task<(byte[] Bytes, string ContentType)> GetAsync(
         string inventory,
         string? name = null,
         CancellationToken token = default,
@@ -44,10 +44,22 @@ internal static class ImageProxy
         var file = ImageStore.FindItem(inventory);
         if (file is not null)
         {
-            return ServeFileAsync(file, useMemory && inventory.Length < 160, token);
+            return await ServeFileAsync(file, useMemory && inventory.Length < 160, token).ConfigureAwait(false);
         }
 
-        return Task.FromResult((Placeholder, PlaceholderType));
+        // Готового кэша нет (новый сет, иконка личности, обновился пак) — достаём одну иконку из
+        // pak01_dir.vpk на месте и запоминаем. Без этого карточка навсегда оставалась «нет фото»,
+        // хотя файл в паке лежит: AssetVault копится годами и отстаёт от игры.
+        if (allowMarket && inventory.Length is > 2 and < 200)
+        {
+            var cold = await Task.Run(() => VpkIconService.Get(inventory), token).ConfigureAwait(false);
+            if (cold is not null)
+            {
+                return (cold, "image/png");
+            }
+        }
+
+        return (Placeholder, PlaceholderType);
     }
 
     public static bool IsCached(string inventory, string? name = null) => ImageStore.FindItem(inventory) is not null;
