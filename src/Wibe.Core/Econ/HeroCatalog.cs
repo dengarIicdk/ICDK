@@ -197,7 +197,9 @@ public static class HeroCatalog
     {
         try
         {
-            var file = Path.Combine(CacheDirectory, "econ", "npc_heroes.txt");
+            // манифест героев кэшируется по buildid: после обновления игры список перечитывается
+            var buildFile = "npc_heroes_" + string.Concat((install.BuildId ?? "unknown").Where(char.IsLetterOrDigit)) + ".txt";
+            var file = Path.Combine(CacheDirectory, "econ", buildFile);
             if (!File.Exists(file))
             {
                 var raw = Path.Combine(CacheDirectory, "econ", "raw-npc");

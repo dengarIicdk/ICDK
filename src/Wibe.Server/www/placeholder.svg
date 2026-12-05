@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <g fill="none" stroke="#c98a52" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M74 186l20-40 22 22 18-30 30 48" stroke-width="5" opacity="0.34"/>
-    <circle cx="158" cy="86" r="15" stroke-width="5" opacity="0.34"/>
-  </g>
-  <text x="128" y="222" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14"
-        fill="#a8845c" opacity="0.5">нет фото</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <path d="M64 196l26-52 24 24 20-34 34 62" stroke="#8E98A8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.28"/>
+  <circle cx="166" cy="80" r="16" stroke="#8E98A8" stroke-width="4" opacity="0.28"/>
+  <path d="M120 40v22a12 12 0 0 1-12 12h-8" stroke="#8E98A8" stroke-width="4" stroke-linecap="round" opacity="0.22"/>
 </svg>

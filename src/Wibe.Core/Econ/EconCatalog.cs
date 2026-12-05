@@ -44,6 +44,9 @@ public sealed record EconItem
     /// <summary>У предмета есть asset_modifier «persona».</summary>
     public bool Persona { get; init; }
 
+    /// <summary>Номер личности из asset_modifier persona (1, 2, …); 0 — не личность.</summary>
+    public int PersonaNumber { get; init; }
+
     [JsonIgnore]
     public bool IsDefault => Prefab.Equals("default_item", StringComparison.OrdinalIgnoreCase);
 
@@ -226,7 +229,7 @@ public sealed class EconCatalog
     public static EconCatalog Load(DotaInstallation install, bool refresh = false)
     {
         var build = install.BuildId ?? "unknown";
-        var cacheFile = Path.Combine(CacheDirectory, $"catalog_v14_{build}.json");
+        var cacheFile = Path.Combine(CacheDirectory, $"catalog_v15_{build}.json");
 
         if (!refresh && File.Exists(cacheFile))
         {
@@ -244,17 +247,27 @@ public sealed class EconCatalog
             }
         }
 
-        var text = ExtractItemsGame(install);
+        var text = ExtractItemsGame(install, build, refresh);
         var items = ItemsGameParser.Parse(text);
         WriteCache(cacheFile, items);
         return new EconCatalog(build, items, fromCache: false);
     }
 
-    private static string ExtractItemsGame(DotaInstallation install)
+    /// <summary>
+    /// Кэш извлечения items_game.txt привязан к buildid игры: после обновления Dota файл
+    /// переизвлекается из пака, иначе новые личности и предметы остаются невидимыми.
+    /// </summary>
+    public static string ItemsGameCachePath(string buildId) =>
+        Path.Combine(CacheDirectory, "items_game_" + SafeBuildId(buildId) + ".txt");
+
+    private static string SafeBuildId(string? buildId) =>
+        string.Concat((buildId ?? "unknown").Where(char.IsLetterOrDigit));
+
+    private static string ExtractItemsGame(DotaInstallation install, string build, bool refresh)
     {
         Directory.CreateDirectory(CacheDirectory);
-        var target = Path.Combine(CacheDirectory, "items_game.txt");
-        if (File.Exists(target) && new FileInfo(target).Length > 1_000_000)
+        var target = ItemsGameCachePath(build);
+        if (!refresh && File.Exists(target) && new FileInfo(target).Length > 1_000_000)
         {
             return File.ReadAllText(target, Encoding.UTF8);
         }
@@ -305,6 +318,25 @@ public sealed record BundleItem(
 /// </summary>
 public static class ItemsGameParser
 {
+    /// <summary>Номер личности из первого asset_modifier типа persona с числом.</summary>
+    private static int PersonaNumberOf(IReadOnlyList<VisualModifier> modifiers)
+    {
+        foreach (var modifier in modifiers)
+        {
+            if (!string.Equals(modifier.Type, "persona", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (int.TryParse((modifier.Persona ?? string.Empty).Trim(), out var number) && number > 0)
+            {
+                return number;
+            }
+        }
+
+        return 0;
+    }
+
     public static List<EconItem> Parse(string text)
     {
         var result = new List<EconItem>(12_000);
@@ -512,6 +544,7 @@ public static class ItemsGameParser
             EntityModel = entity,
             ExtraModels = extra,
             Persona = modifiers.Any(m => string.Equals(m.Type, "persona", StringComparison.OrdinalIgnoreCase)),
+            PersonaNumber = PersonaNumberOf(modifiers),
             Styles = Math.Max(1, builder.StyleTokens.Count),
         });
 
@@ -536,6 +569,7 @@ public static class ItemsGameParser
                 EntityModel = entity,
                 ExtraModels = extra,
                 Persona = modifiers.Any(m => string.Equals(m.Type, "persona", StringComparison.OrdinalIgnoreCase)),
+                PersonaNumber = PersonaNumberOf(modifiers),
                 Styles = Math.Max(1, builder.StyleTokens.Count),
             });
         }
@@ -709,6 +743,9 @@ public static class ItemsGameParser
                 case "modifier":
                     _visual.Modifier = value;
                     break;
+                case "persona":
+                    _visual.Persona = value;
+                    break;
             }
         }
     }
@@ -722,5 +759,7 @@ public static class ItemsGameParser
         public string Asset { get; set; } = string.Empty;
 
         public string Modifier { get; set; } = string.Empty;
+
+        public string Persona { get; set; } = string.Empty;
     }
 }

@@ -352,7 +352,15 @@ internal static class Program
             case "/api/hero":
             {
                 await state.WhenReady.ConfigureAwait(false);
-                var folder = query["folder"] ?? "axe";
+                var folder = query["folder"];
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    // Раньше без параметра молча отдавался Axe — это путало и клиент, и скрипты.
+                    context.Response.StatusCode = 400;
+                    await WriteJsonAsync(context, new { error = "укажи ?folder=<герой>" }).ConfigureAwait(false);
+                    return;
+                }
+
                 var set = state.Sets!.Get(folder);
                 if (set is null)
                 {
@@ -424,6 +432,7 @@ internal static class Program
                     set.ItemFolder,
                     set.Slots,
                     set.Shelves,
+                    tabs = HeroTabs.Build(set, state.Catalog, sections, state.SelectedPersona(set.Folder, view?.PersonaId ?? 0)),
                     picks = state.Loadout.ForHero(set.Folder),
                     styles = state.Loadout.StylesForHero(set.Folder),
                     rareTaunt = state.Loadout.RareTauntFor(set.Folder),

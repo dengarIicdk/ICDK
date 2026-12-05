@@ -331,8 +331,9 @@ impl TableBuild {
     pub fn picks(records: &[Value]) -> Vec<BasePick> {
         let on: Vec<Value> = records.iter().filter(|r| enabled(r) && is_item_pick(r)).cloned().collect();
         let personas = personas_on(&on);
+        let covered = crate::item_builder_personas::covered_slots(&on, &personas);
         on.iter()
-            .filter(|r| left_out(r, &personas).is_none())
+            .filter(|r| left_out(r, &personas, &covered).is_none())
             .map(|r| BasePick { item_id: text_of(r, "itemId"), style: style_of(&effect_key(&effect_ids(r))) })
             .collect()
     }

@@ -17,8 +17,15 @@ png/
 # Rust core build output
 src/Wibe.RustBuilder/target/
 
-# локальные выгрузки и старые exe, не входят в поставку
-/Heroes/
+# локальные выгрузки, кроме карточек новых личностей из пака игры
+/Heroes/*
+!/Heroes/Lifestealer Automaton/
+!/Heroes/Tidehunter Automaton/
+!/Heroes/Pugna Automaton/
+!/Heroes/Lich Automaton/
+!/Heroes/Sven Automaton/
+
+# старые exe не входят в поставку
 /backup_0_9_36/
 
 # временная распаковка чужого установщика (не в репозиторий)
@@ -28,5 +35,16 @@ scratch/npt/
 # локальные бэкапы прошлых версий (крупные бинарники)
 /backup_*/
 
-# отладочные вырезки из скриншотов (не часть приложения)
-/crops/
+# локальные вырезки из скриншотов, кроме аудита и новых портретов из пака игры
+/crops/*
+!/crops/audit.json
+!/crops/heroes/
+/crops/heroes/*
+!/crops/heroes/lifestealer_automaton.jpg
+!/crops/heroes/tidehunter_automaton.jpg
+!/crops/heroes/pugna_automaton.jpg
+!/crops/heroes/lich_automaton.jpg
+!/crops/heroes/sven_automaton.jpg
+
+# локальный рабочий мусор MCP/диагностики (логи, скриншоты прогонов)
+/.mcp/

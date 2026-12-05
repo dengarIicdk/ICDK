@@ -118,9 +118,24 @@ fn dress_persona(
     let stubs = stock_stubs(hero, entries);
     let parts = stock_parts(hero, entries);
     let adults = adult_paths(vanilla, &npc, items);
+    // Слоты, занятые обычными вещами игрока: деталь личности в такой слот не пишется,
+    // иначе она затирает модель выбранного предмета.
+    let plain_slots: HashSet<String> = picks
+        .iter()
+        .filter(|p| !p.slot.contains("_persona_") && !p.slot.eq_ignore_ascii_case("persona_selector"))
+        .map(|p| p.slot.to_lowercase())
+        .collect();
     let mut used: HashSet<String> = HashSet::new();
     let mut done = 0usize;
     for (item, slot) in wanted {
+        if let Some(at) = slot.rfind("_persona_") {
+            if plain_slots.contains(&slot[..at]) {
+                log(format!(
+                    "persona post: {hero} {slot}: the player wears a plain item in that slot"
+                ));
+                continue;
+            }
+        }
         let Some(model) = real_model(item)
             .or_else(|| entity_model_of(vanilla, &item.id).map(|(_, m)| compiled_asset_path(&m)))
         else {

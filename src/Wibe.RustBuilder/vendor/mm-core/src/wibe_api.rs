@@ -150,11 +150,33 @@ fn fetch_url(url: &str) -> Result<Got, String> {
 }
 
 
-/// Valve's coordinate files the builder must never touch. `dota.signatures` changes with every
-/// game update, so it is only required to exist; the build snapshot still proves it was untouched.
-const SIGNED: [(&str, &str); 2] = [
-    ("game/dota/gameinfo.gi", "a0dc87acc7a659eedd1f9575eee2bd3883e8f201"),
-    ("game/dota/gameinfo_branchspecific.gi", "224b6f879d00d419b6a10fe07b4ddb3d827fd31f"),
+/// Valve's coordinate files the builder must never touch. There is no pinned hash any more:
+/// Valve ships these files with the game (build 27153990 changed gameinfo.gi) and updates them
+/// together with it, so the guard checks what actually matters — the files are there, they carry
+/// no foreign SearchPaths, and the caller proves with its own before/after snapshot that the
+/// build did not touch a single byte of them.
+const SIGNED: [&str; 2] = [
+    "game/dota/gameinfo.gi",
+    "game/dota/gameinfo_branchspecific.gi",
+];
+
+/// The language folder's gameinfo.gi is the file third-party mod managers patch, so its bytes are
+/// still pinned. The file may be absent on another language install — then the check is skipped.
+const LANGUAGE_GAMEINFO: (&str, &str) = (
+    "game/dota_russian/gameinfo.gi",
+    "6aea2a4d460f5656d5d780e2ae6148c978c864b0",
+);
+
+/// Values a stock `gameinfo.gi` declares in SearchPaths. Anything else means a third-party
+/// mod manager patched the file — exactly what this guard has to catch.
+const VALVE_SEARCH_PATHS: [&str; 7] = [
+    "dota",
+    "core",
+    "dota_lv",
+    "dota_addons",
+    "dota_core",
+    "dota_*LANGUAGE*",
+    "dota_*LANGUAGE*_addons",
 ];
 
 fn sha1_of(path: &Path) -> Option<String> {
@@ -165,16 +187,123 @@ fn sha1_of(path: &Path) -> Option<String> {
     Some(hex::encode(h.finalize()))
 }
 
-/// Refuse to build beside a client that is not Valve's: the signed files must hash as shipped, and
-/// no other program's pak64 may be sitting in a language folder. Reads only; nothing is repaired.
-fn client_is_clean(install: &Path) -> Result<(), String> {
-    for (rel, want) in SIGNED {
-        let path = install.join(rel);
-        match sha1_of(&path) {
-            Some(got) if got == want => {}
-            Some(got) => return Err(format!("{rel} is not Valve's: sha1 {got}")),
-            None => return Err(format!("{rel} is missing")),
+/// KeyValues tokens: braces, quoted and bare values, `//` comments dropped.
+fn tokens(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_whitespace() {
+            i += 1;
+        } else if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+        } else if c == '{' || c == '}' {
+            out.push(c.to_string());
+            i += 1;
+        } else if c == '"' {
+            let mut value = String::new();
+            i += 1;
+            while i < chars.len() && chars[i] != '"' {
+                value.push(chars[i]);
+                i += 1;
+            }
+            i += 1;
+            out.push(value);
+        } else {
+            let begin = i;
+            while i < chars.len() && !chars[i].is_whitespace() && chars[i] != '{' && chars[i] != '}' && chars[i] != '"' {
+                i += 1;
+            }
+            out.push(chars[begin..i].iter().collect());
         }
+    }
+    out
+}
+
+fn is_search_path_key(key: &str) -> bool {
+    matches!(
+        key.to_ascii_lowercase().as_str(),
+        "game"
+            | "game_audiolanguage"
+            | "game_lowviolence"
+            | "mod"
+            | "write"
+            | "addonroot"
+            | "addonroot_audiolanguage"
+            | "publiccontent"
+    )
+}
+
+fn foreign_search_path_in(text: &str, rel: &str) -> Option<String> {
+    let t = tokens(text);
+    let start = t.iter().position(|x| x.eq_ignore_ascii_case("SearchPaths"))?;
+    if t.get(start + 1).map(String::as_str) != Some("{") {
+        return None;
+    }
+    let mut depth = 1usize;
+    let mut i = start + 2;
+    while i + 1 < t.len() {
+        let token = &t[i];
+        if token == "{" {
+            depth += 1;
+            i += 1;
+            continue;
+        }
+        if token == "}" {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                break;
+            }
+            i += 1;
+            continue;
+        }
+        if depth != 1 {
+            i += 1;
+            continue;
+        }
+        let value = &t[i + 1];
+        if !is_search_path_key(token) || !VALVE_SEARCH_PATHS.iter().any(|v| v.eq_ignore_ascii_case(value)) {
+            return Some(format!("{rel} has a foreign SearchPaths entry: {token} {value}"));
+        }
+        i += 2;
+    }
+    None
+}
+
+fn foreign_search_path(install: &Path) -> Result<Option<String>, String> {
+    for rel in SIGNED {
+        let path = install.join(rel);
+        if !path.is_file() {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{rel}: {e}"))?;
+        if let Some(problem) = foreign_search_path_in(&text, rel) {
+            return Ok(Some(problem));
+        }
+    }
+    Ok(None)
+}
+
+/// Refuse to build beside a client that is not Valve's: the signed files must exist, no foreign
+/// SearchPaths may be patched into gameinfo.gi, and no other program's pak64 may be sitting in a
+/// language folder. Reads only; nothing is repaired.
+fn client_is_clean(install: &Path) -> Result<(), String> {
+    for rel in SIGNED {
+        if !install.join(rel).is_file() {
+            return Err(format!("{rel} is missing"));
+        }
+    }
+    let (lang_rel, lang_sha1) = LANGUAGE_GAMEINFO;
+    if let Some(got) = sha1_of(&install.join(lang_rel)) {
+        if got != lang_sha1 {
+            return Err(format!("{lang_rel} is patched by another tool: sha1 {got}"));
+        }
+    }
+    if let Some(foreign) = foreign_search_path(install)? {
+        return Err(foreign);
     }
     if !install.join("game/bin/win64/dota.signatures").is_file() {
         return Err("game/bin/win64/dota.signatures is missing".to_string());

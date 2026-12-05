@@ -1,10 +1,10 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Wibe.Core.Dota;
 using Wibe.Core.Econ;
-
+using Wibe.Core.Vpk;
 namespace Wibe.Core.Mods;
 
 /// <summary>
@@ -84,7 +84,8 @@ public static class RustCoreModBuilder
         int Files,
         long VpkSize,
         string? PakName,
-        IReadOnlyList<string> Left);
+        IReadOnlyList<string> Left,
+        IReadOnlyList<string>? Skipped = null);
 
     public sealed record PickRow(string Hero, string? Slot, string ItemId, string? Name, string? EffectId, int Style, bool RareTaunt = false);
 
@@ -96,24 +97,37 @@ public static class RustCoreModBuilder
     }
 
     /// <summary>
-    /// Байты трёх подписанных Valve файлов и отсутствие чужих pak64. Снимок берётся до запуска
-    /// ядра и сверяется после: любое расхождение — откат (пак удаляется) и ошибка, а не тихая порча.
+    /// Байты подписанных Valve файлов и отсутствие чужих pak64. Снимок берётся до запуска ядра и
+    /// сверяется после: любое расхождение — откат (пак удаляется) и ошибка, а не тихая порча.
     /// </summary>
-    private static class ClientFiles
+    internal static class ClientFiles
     {
         private const string GameInfo = "game/dota/gameinfo.gi";
         private const string BranchInfo = "game/dota/gameinfo_branchspecific.gi";
         private const string Signatures = "game/bin/win64/dota.signatures";
+        private const string LanguageGameInfo = "game/dota_russian/gameinfo.gi";
 
-        // dota.signatures меняется с каждым обновлением игры, поэтому его хеш не прибит:
-        // важно лишь, что файл на месте и остаётся байт-в-байт тем же до и после сборки.
+        // dota.signatures меняется с каждым обновлением игры, поэтому его хеш не прибит: важно
+        // лишь, что файл на месте и остаётся байт-в-байт тем же до и после сборки.
+        //
+        // gameinfo.gi и gameinfo_branchspecific.gi Valve тоже обновляет (build 27153990 сменил
+        // gameinfo.gi), поэтому их байты не сверяются с хешем: проверяются инварианты — файл на
+        // месте, не тронут за нашу сборку и не содержит чужих SearchPaths. Прибит только
+        // gameinfo.gi языковой папки: его правят сторонние «мод-менеджеры», а мы обязаны не
+        // править. Файла может не быть (другая языковая папка) — тогда проверка пропускается.
         private static readonly (string Rel, string Sha1)[] Pinned =
         {
-            (GameInfo, "a0dc87acc7a659eedd1f9575eee2bd3883e8f201"),
-            (BranchInfo, "224b6f879d00d419b6a10fe07b4ddb3d827fd31f"),
+            (LanguageGameInfo, "6aea2a4d460f5656d5d780e2ae6148c978c864b0"),
         };
 
-        public sealed record State(string GameInfo, string BranchInfo, string Signatures, string Pak64);
+        /// <summary>Значения SearchPaths стокового gameinfo.gi; всё остальное — вмешательство извне.</summary>
+        private static readonly string[] ValveSearchPaths =
+        {
+            "dota", "core", "dota_lv", "dota_addons", "dota_core",
+            "dota_*LANGUAGE*", "dota_*LANGUAGE*_addons",
+        };
+
+        public sealed record State(string GameInfo, string BranchInfo, string Signatures, string Language, string Pak64);
 
         public static string Sha1(string path)
         {
@@ -151,6 +165,7 @@ public static class RustCoreModBuilder
             HashOrMissing(install, GameInfo),
             HashOrMissing(install, BranchInfo),
             HashOrMissing(install, Signatures),
+            HashOrMissing(install, LanguageGameInfo),
             FirstPak64(install));
 
         /// <summary>Возвращает null, если клиент чист, иначе — что именно изменилось.</summary>
@@ -172,6 +187,11 @@ public static class RustCoreModBuilder
                 problems.Add("dota.signatures");
             }
 
+            if (before.Language != after.Language)
+            {
+                problems.Add("языковой gameinfo.gi");
+            }
+
             if (after.Pak64.Length > 0)
             {
                 problems.Add("появился " + after.Pak64);
@@ -180,15 +200,21 @@ public static class RustCoreModBuilder
             return problems.Count == 0 ? null : string.Join(", ", problems);
         }
 
-        public static string? PinnedMismatch(State state)
+        /// <summary>
+        /// Возвращает null, если клиент чист. Хеши game/dota/gameinfo.gi больше не сверяются
+        /// (Valve меняет их вместе с игрой): проверяется, что файлы на месте, языковой gameinfo.gi
+        /// стоковый и в основном gameinfo.gi нет чужих SearchPaths. Обновление игры перестаёт
+        /// блокировать сборку, вмешательство стороннего мод-менеджера — по-прежнему блокирует.
+        /// </summary>
+        public static string? PinnedMismatch(State state, string install)
         {
             var problems = new List<string>();
-            if (!string.Equals(state.GameInfo, Pinned[0].Sha1, StringComparison.OrdinalIgnoreCase))
+            if (state.GameInfo.Length == 0)
             {
                 problems.Add(GameInfo);
             }
 
-            if (!string.Equals(state.BranchInfo, Pinned[1].Sha1, StringComparison.OrdinalIgnoreCase))
+            if (state.BranchInfo.Length == 0)
             {
                 problems.Add(BranchInfo);
             }
@@ -198,8 +224,193 @@ public static class RustCoreModBuilder
                 problems.Add(Signatures);
             }
 
+            if (state.Language.Length > 0)
+            {
+                foreach (var (rel, sha) in Pinned)
+                {
+                    if (!string.Equals(state.Language, sha, StringComparison.OrdinalIgnoreCase))
+                    {
+                        problems.Add(rel + " (патчен извне)");
+                    }
+                }
+            }
+
+            var foreign = ForeignSearchPath(install);
+            if (foreign is not null)
+            {
+                problems.Add(foreign);
+            }
+
             return problems.Count == 0 ? null : string.Join(", ", problems);
         }
+
+        /// <summary>Чужая запись SearchPaths в любом из gameinfo.gi, или null.</summary>
+        internal static string? ForeignSearchPath(string install)
+        {
+            foreach (var rel in new[] { GameInfo, BranchInfo })
+            {
+                var path = Path.Combine(install, rel.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(path))
+                {
+                    continue;
+                }
+
+                var problem = ForeignSearchPathIn(File.ReadAllText(path), rel);
+                if (problem is not null)
+                {
+                    return problem;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Разбирает KeyValues, а не строки: кавычки, комментарии и вложенность больше не влияют на
+        /// вердикт. Смотрятся только пары ключ-значение внутри блока SearchPaths, остальное — не наше.
+        /// </summary>
+        private static string? ForeignSearchPathIn(string text, string rel)
+        {
+            var tokens = Tokens(text);
+            var start = tokens.FindIndex(t => string.Equals(t, "SearchPaths", StringComparison.OrdinalIgnoreCase));
+            if (start < 0 || start + 1 >= tokens.Count || tokens[start + 1] != "{")
+            {
+                return null;
+            }
+
+            var depth = 1;
+            for (var i = start + 2; i + 1 < tokens.Count;)
+            {
+                var token = tokens[i];
+                if (token == "{")
+                {
+                    depth++;
+                    i++;
+                    continue;
+                }
+
+                if (token == "}")
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                if (depth != 1)
+                {
+                    i++;
+                    continue;
+                }
+
+                var value = tokens[i + 1];
+                if (!IsSearchPathKey(token) || !ValveSearchPaths.Contains(value, StringComparer.OrdinalIgnoreCase))
+                {
+                    return $"{rel} (чужая папка SearchPaths: {token} {value})";
+                }
+
+                i += 2;
+            }
+
+            return null;
+        }
+
+        private static bool IsSearchPathKey(string key) =>
+            key.Equals("Game", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("Game_AudioLanguage", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("Game_LowViolence", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("Mod", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("Write", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("AddonRoot", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("AddonRoot_AudioLanguage", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("PublicContent", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Токены KeyValues: скобки, значения в кавычках и без, комментарии выброшены.</summary>
+        private static List<string> Tokens(string text)
+        {
+            var tokens = new List<string>();
+            for (var i = 0; i < text.Length;)
+            {
+                var c = text[i];
+                if (char.IsWhiteSpace(c))
+                {
+                    i++;
+                }
+                else if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+                {
+                    while (i < text.Length && text[i] != '\n')
+                    {
+                        i++;
+                    }
+                }
+                else if (c is '{' or '}')
+                {
+                    tokens.Add(c.ToString());
+                    i++;
+                }
+                else if (c == '"')
+                {
+                    var value = new StringBuilder();
+                    for (i++; i < text.Length && text[i] != '"'; i++)
+                    {
+                        value.Append(text[i]);
+                    }
+
+                    i++;
+                    tokens.Add(value.ToString());
+                }
+                else
+                {
+                    var begin = i;
+                    while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] is not ('{' or '}' or '"'))
+                    {
+                        i++;
+                    }
+
+                    tokens.Add(text[begin..i]);
+                }
+            }
+
+            return tokens;
+        }
+    }
+
+    /// <summary>
+    /// Базовые слоты, которые перекрывает личность героя: в каталоге они объявлены как
+    /// <c>&lt;слот&gt;_persona_N</c>. Классические вещи остальных слотов с личностью совместимы.
+    /// </summary>
+    public static HashSet<string> PersonaParts(EconCatalog catalog, string heroFolder, int personaId = 0)
+    {
+        var hero = heroFolder.StartsWith("npc_dota_hero_", StringComparison.OrdinalIgnoreCase)
+            ? heroFolder
+            : "npc_dota_hero_" + heroFolder;
+        var number = personaId > 0 ? catalog.ItemById(personaId)?.PersonaNumber ?? 0 : 0;
+        var suffix = number > 0 ? "_persona_" + number.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        var parts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in catalog.ForHero(hero))
+        {
+            var slot = item.Slot ?? string.Empty;
+            var at = slot.LastIndexOf("_persona_", StringComparison.OrdinalIgnoreCase);
+            if (at <= 0)
+            {
+                continue;
+            }
+
+            // Номер известен — берём только слоты этой личности; иначе перестраховываемся
+            // и считаем перекрытыми все персональные слоты героя.
+            if (suffix.Length > 0 && !slot.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            parts.Add(slot[..at]);
+        }
+
+        return parts;
     }
 
     private sealed record EffectiveLoadout(List<(string Slot, int ItemId)> Picks, Dictionary<string, int> Styles);
@@ -229,20 +440,29 @@ public static class RustCoreModBuilder
 
         var bySlot = picks.ToDictionary(p => p.Slot, p => p.ItemId, StringComparer.OrdinalIgnoreCase);
 
-        // a persona replaces the hero: classic items of his grown-up outfit would sit over it
+        // Личность занимает не всего героя, а часть слотов: например у моделей Dark Carnival
+        // это шея/руки/оружие. Классическая вещь, выбранная в такой слот, — осознанный выбор
+        // игрока: она заменяет деталь личности, а не выбрасывается молча (иначе сет,
+        // надетый вместе с личностью, применялся частично и это выглядело как поломка).
         if (picks.Any(p => p.Slot.Equals("persona_selector", StringComparison.OrdinalIgnoreCase)))
         {
-            picks.RemoveAll(p => !p.Slot.Equals("persona_selector", StringComparison.OrdinalIgnoreCase)
-                                 && !p.Slot.Contains("_persona_", StringComparison.OrdinalIgnoreCase));
-            bySlot = picks.ToDictionary(p => p.Slot, p => p.ItemId, StringComparer.OrdinalIgnoreCase);
-            styles = styles
-                .Where(s => bySlot.ContainsKey(s.Key))
-                .ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase);
+            var personaId = picks
+                .Where(p => p.Slot.Equals("persona_selector", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.ItemId)
+                .FirstOrDefault();
+            var shadowed = PersonaParts(catalog, hero.Folder, personaId);
+            var coveredByClassic = picks
+                .Where(p => !p.Slot.Equals("persona_selector", StringComparison.OrdinalIgnoreCase)
+                            && !p.Slot.Contains("_persona_", StringComparison.OrdinalIgnoreCase)
+                            && shadowed.Contains(p.Slot))
+                .Select(p => p.Slot)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // every persona slot the player left empty wears the game's own default item
+            // every persona slot the player left empty wears the game's own default item;
+            // слоты, которые игрок занял классикой, остаются за ним.
             foreach (var piece in PersonaDefaults(catalog, hero.Folder))
             {
-                if (bySlot.ContainsKey(piece.Slot))
+                if (bySlot.ContainsKey(piece.Slot) || coveredByClassic.Contains(BaseSlot(piece.Slot)))
                 {
                     continue;
                 }
@@ -250,6 +470,10 @@ public static class RustCoreModBuilder
                 bySlot[piece.Slot] = piece.Id;
                 picks.Add((piece.Slot, piece.Id));
             }
+
+            styles = styles
+                .Where(s => bySlot.ContainsKey(s.Key))
+                .ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase);
         }
 
         foreach (var (slot, itemId) in picks.ToList())
@@ -304,6 +528,13 @@ public static class RustCoreModBuilder
         catalog.ForHero(NpcHero(hero)).Where(i => i.IsDefault
             && i.Slot.Contains("_persona_", StringComparison.OrdinalIgnoreCase)
             && i.CompiledModel is not null);
+
+    /// <summary>Базовый слот детали личности: neck_persona_1 → neck.</summary>
+    private static string BaseSlot(string slot)
+    {
+        var at = slot.LastIndexOf("_persona_", StringComparison.OrdinalIgnoreCase);
+        return at > 0 ? slot[..at] : slot;
+    }
 
     private static string NpcHero(string hero) =>
         hero.StartsWith("npc_dota_hero_", StringComparison.Ordinal) ? hero : "npc_dota_hero_" + hero;
@@ -414,7 +645,7 @@ public static class RustCoreModBuilder
         }
 
         var before = ClientFiles.Snapshot(install.GameDir);
-        var pinned = ClientFiles.PinnedMismatch(before);
+        var pinned = ClientFiles.PinnedMismatch(before, install.GameDir);
         if (pinned is not null)
         {
             Log("GUARD: signed Valve files are not clean: " + pinned);
@@ -440,10 +671,17 @@ public static class RustCoreModBuilder
         // sent as its whole bundle and a persona as its own default items. Rust still decides
         // every path, every stock model and every file in the pak.
         var rows = new List<PickRow>();
+        var verified = new List<(string Hero, string Slot, int ItemId)>();
         var heroPedestals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var hero in configured)
         {
             var effective = BuildEffectiveLoadout(catalog, hero);
+            // проверяем только обычные вещи: у деталей личности в паке лежат стоковые пути,
+            // а не путь модели предмета, и сверка по имени файла дала бы ложный «не применено».
+            verified.AddRange(effective.Picks
+                .Where(p => !p.Slot.Equals("persona_selector", StringComparison.OrdinalIgnoreCase)
+                            && !p.Slot.Contains("_persona_", StringComparison.OrdinalIgnoreCase))
+                .Select(p => (hero.Folder, p.Slot, p.ItemId)));
             foreach (var (slot, itemId) in effective.Picks)
             {
                 if (itemId == 0 || slot.Length == 0)
@@ -525,6 +763,7 @@ public static class RustCoreModBuilder
         }
 
         var output = new List<string>();
+        var coreLog = new List<string>();
         var error = new List<string>();
         var left = new List<string>();
         JsonObject? final = null;
@@ -565,6 +804,11 @@ public static class RustCoreModBuilder
                     if (node["log"] is JsonNode line)
                     {
                         var text = line.GetValue<string>();
+                        lock (coreLog)
+                        {
+                            coreLog.Add(text);
+                        }
+
                         Log(text);
                         log?.Invoke(text);
                     }
@@ -638,6 +882,7 @@ public static class RustCoreModBuilder
                 return new Result(false, "Rust-ядро не создало " + outPath, 0, 0, pakName, left);
             }
 
+            var skipped = SkippedPicks(catalog, verified, coreLog);
             var after = ClientFiles.Snapshot(install.GameDir);
             var changed = ClientFiles.Diff(before, after);
             if (changed is not null)
@@ -664,13 +909,72 @@ public static class RustCoreModBuilder
                 files,
                 size,
                 pakName,
-                left);
+                left,
+                skipped);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Log("EXCEPTION: " + ex);
             return new Result(false, "Rust-ядро: " + ex.Message, 0, 0, pakName, left);
         }
+    }
+
+    /// <summary>
+    /// Что из выбранного не попало в сборку. Ядро печатает строку «pick &lt;герой&gt; &lt;id&gt; -&gt; &lt;слот&gt;»
+    /// на каждую применённую вещь, поэтому сверяемся с его журналом, а не с именами файлов:
+    /// вещь ложится в пак под стоковым путём своей сабмодели, и по имени файла её не узнать.
+    /// </summary>
+    private static List<string> SkippedPicks(
+        EconCatalog catalog,
+        List<(string Hero, string Slot, int ItemId)> picks,
+        IReadOnlyList<string> logLines)
+    {
+        var result = new List<string>();
+        if (picks.Count == 0)
+        {
+            return result;
+        }
+
+        var applied = new HashSet<(string Hero, int ItemId)>();
+        var pattern = new System.Text.RegularExpressions.Regex(
+            @"^pick\s+(?<hero>\S+)\s+(?<item>\d+)\s+->",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        foreach (var line in logLines)
+        {
+            var match = pattern.Match(line.Trim());
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            if (int.TryParse(match.Groups["item"].Value, out var id))
+            {
+                applied.Add((match.Groups["hero"].Value, id));
+            }
+        }
+
+        foreach (var (hero, slot, itemId) in picks)
+        {
+            var item = catalog.ItemById(itemId);
+            if (item is null)
+            {
+                continue;
+            }
+
+            var hasModel = !string.IsNullOrWhiteSpace(item.CompiledModel) || !string.IsNullOrWhiteSpace(item.EntityModel);
+            if (!hasModel)
+            {
+                result.Add($"«{item.Name}» ({slot}) — без модели, внешний вид не меняется");
+                continue;
+            }
+
+            if (!applied.Contains((hero, itemId)) && !applied.Contains((item.Hero, itemId)))
+            {
+                result.Add($"«{item.Name}» ({slot}) — не попало в сборку");
+            }
+        }
+
+        return result;
     }
 
     private static void Log(string message)

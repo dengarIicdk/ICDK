@@ -180,317 +180,317 @@
     {
       "path": "models/heroes/antimage/antimage.vmdl_c",
       "size": 2417120,
-      "sha256": "f6e854c5020c57363dba1a942bcd52f74ca8a3f88948e4cdd04dbe41312c4c22"
+      "sha256": "a39a2849bf7a32ff292c8e671e2fc95a138356cc39f85ae9beb918420337cbe2"
     },
     {
       "path": "models/heroes/antimage/antimage_arms.vmdl_c",
       "size": 2057,
-      "sha256": "01d833e203fceb9703dad5a6527d4b2fff19cb8185509395a814c3075a29282a"
+      "sha256": "b51ef9ecaaeb720aaaa3c9f827d42a68955b7c7fb6430ad92cbbddd3c50af7c8"
     },
     {
       "path": "models/heroes/antimage/antimage_belt.vmdl_c",
       "size": 220032,
-      "sha256": "ec7e3b850155ae749be486c516e81909076fe3996c1fcec3397983186217aa7a"
+      "sha256": "fe891c6660243f35eb86556df7749bf293c7739134a71ae2dc12936f1fb07283"
     },
     {
       "path": "models/heroes/antimage/antimage_chest.vmdl_c",
       "size": 2057,
-      "sha256": "5404b95baed8b46d01ada5644eb59cbe76b0a73cb8e2692a88815537b997885c"
+      "sha256": "40b66b7b09d014ef0bc9fd0d5a903c8a9d408758a35c48d803d14c5985cca432"
     },
     {
       "path": "models/heroes/antimage/antimage_head.vmdl_c",
       "size": 193142,
-      "sha256": "6dda3b0810301eae37a8dcb0dfcbbd33a3bf167cf7e04b8b35f504760cf5ae26"
+      "sha256": "b2dedeb5f94dcbfaa1f0c032d26c236d4a11ab582523924461e4ea76ef3257f9"
     },
     {
       "path": "models/heroes/antimage/antimage_offhand_weapon.vmdl_c",
       "size": 118373,
-      "sha256": "d3d3b0d3082ba36abd60f176af1b0571cd58b43368a0ce8602e8cdcce8fc2ac2"
+      "sha256": "69eb9971d248cd41c8899f6cace8efae29bb2593278980a7745b9f81fa5e6871"
     },
     {
       "path": "models/heroes/antimage/antimage_weapon.vmdl_c",
-      "size": 118401,
-      "sha256": "5a9a98e6bb184fd42fc65a7e45c5d2f20431a85c8bba50664ccd71c75b9344e4"
+      "size": 68717,
+      "sha256": "25024c03c8539ba78c2804d6c13cffba11c2744a37e364597d13435725d0e5cf"
     },
     {
       "path": "models/heroes/antimage_female/antimage_female_clothing.vmdl_c",
       "size": 4110,
-      "sha256": "557e79e2061400a42eaa828b6d9f4edca7149201592dd615d04a0e4717d94bf2"
+      "sha256": "56a472915ebaedf100db85acf3291f6eedf835bf0a3d99f5691ee040aa336a66"
     },
     {
       "path": "models/heroes/antimage_female/antimage_female_hair.vmdl_c",
       "size": 4110,
-      "sha256": "f0c10fbf4f5391c8a09eb5a11a91d025833e2b638346453564af1e7b40301deb"
+      "sha256": "2dbc7b1452800c0e86c163ce7a4d98951bf265e77766f244ea3acc0c65d8ebe3"
     },
     {
       "path": "models/heroes/antimage_female/antimage_female_offhand.vmdl_c",
       "size": 4110,
-      "sha256": "de094c385e6d71675328ef6da9048747da6c8a58239bace39d98d04d7c47f507"
+      "sha256": "dc43f212dba04cdd91fac0c119801f2d4c6ab184a23f7a2c43cdd2f94eaaa9c5"
     },
     {
       "path": "models/heroes/antimage_female/antimage_female_weapon.vmdl_c",
       "size": 4110,
-      "sha256": "c55900fe7c09e69aa98fa901ace2dd0eb0b648fac9bf37333d52ae7fbd30bb81"
+      "sha256": "3ca6f3904c144639d921be617e9e7c4fee51bb8fa50ea29a2a56e4f8fc2e419f"
     },
     {
       "path": "models/heroes/axe/axe.vmdl_c",
       "size": 1238596,
-      "sha256": "42b482f181a3c05d9cd01fe6fac3a9b329973b415f5286ed66dab06cfc06a84e"
+      "sha256": "14960d7f3e6daee68973134032a6c579be2b96dfe275374351ab84ed6908fe59"
     },
     {
       "path": "models/heroes/axe/axe_armor.vmdl_c",
       "size": 115053,
-      "sha256": "ba7155b1e05b0c6677b3373da093856f2292fac6ab4e82846e28e9aa052649bd"
+      "sha256": "84bb35730892ad0be56d8cf9aca080d5c9b7734d45badbf725bca1342bc80109"
     },
     {
       "path": "models/heroes/axe/axe_belt.vmdl_c",
       "size": 64645,
-      "sha256": "73ef53d3f076bd86a0b7ad5145c02eecad4ae4280f48e9c82a2c8d1ed57abbea"
+      "sha256": "f798e3694789b91bf84e8071859ceae59692ac1a8dcdf00732a7452809da8274"
     },
     {
       "path": "models/heroes/axe/axe_ponytail.vmdl_c",
       "size": 357836,
-      "sha256": "7f32ec36dcd9ad1b9f000614a676e39a574365b735bcb3e0265102b4d9008ab8"
+      "sha256": "1fbb9050939769bea46ddf87ca6fa3ad31e83e282d2763bbd8a095aec6711db4"
     },
     {
       "path": "models/heroes/axe/axe_weapon.vmdl_c",
       "size": 154127,
-      "sha256": "4b8ce2be1c55c86673e9cff757d655d580eb1460adfbca41fb1f129daeadbed7"
+      "sha256": "57abf8e79d361d0d2e38786b988c1875a9ce0b800912a9bb73c3ff2bd82a09b5"
     },
     {
       "path": "models/heroes/drow/drow_armor.vmdl_c",
       "size": 2660573,
-      "sha256": "d1b50583373cfe91ba61ee743c3070a453b9fe69f287ea4a1cdf255845b6be7b"
+      "sha256": "ed6f5cb4a6a3ef0851bc90d887c3a84eb71feaa8fff76d79281f0ac64e9f64f4"
     },
     {
       "path": "models/heroes/drow/drow_base.vmdl_c",
       "size": 7876424,
-      "sha256": "9a0283395331430fafdbf0b2476f0e23634237128a4bbf044346570a8f6962d2"
+      "sha256": "21b49686cae1ffbb696cd2339a3ace6eedecfb2dc5b8c1557993c4ad834fdf21"
     },
     {
       "path": "models/heroes/drow/drow_bracer.vmdl_c",
       "size": 257802,
-      "sha256": "8384641cf9dcc2c59730263ff65b98d4297bfd6bed77ea79b976c9d338569a0e"
+      "sha256": "ec1171e702de92806f83b689fdb41df799da1265f7c48cf1e6850f996a71faac"
     },
     {
       "path": "models/heroes/drow/drow_cape.vmdl_c",
       "size": 1526799,
-      "sha256": "25dfd40999721e8eb5fffa6256cdb6197a839f7c807864508f9c949d94be59a7"
+      "sha256": "84e925fac83aa333bb471215777b23137b56d633ca127ce9caea445a8ad85007"
     },
     {
       "path": "models/heroes/drow/drow_haircowl.vmdl_c",
       "size": 1022274,
-      "sha256": "00512d7892f4ef711ddb7358e2be6c9937855b1abe38a8c83812d2734ff9de93"
+      "sha256": "6de195e169a2598d0ab84f4f26911706e19c87bcffc7e99724cb22b7d1b507e6"
     },
     {
       "path": "models/heroes/drow/drow_legs.vmdl_c",
       "size": 480147,
-      "sha256": "06622fb2a0533209ece31478ec46b22ea752dba6dea654645ad6731fe1faec7f"
+      "sha256": "e0eb03ca0ad5b538d64b19345b2f1d414adb6555c2cd2bc4f01cf23474d973dd"
     },
     {
       "path": "models/heroes/drow/drow_quiver.vmdl_c",
       "size": 242105,
-      "sha256": "5e7f9df46c0ba848bdf99523d1c1e4aa2d36b0d1a4b2c4290e4300f4d51cd09e"
+      "sha256": "ba8b6a4130789423b861084355c0f97720d0cbe6299a9ccbd78112bcdef7cd5b"
     },
     {
       "path": "models/heroes/drow/drow_weapon.vmdl_c",
       "size": 1695517,
-      "sha256": "363b9c1e0aa621fe8c165cdb59bb9bbee3569f89cff9a9fd8ab18531be6e07e0"
+      "sha256": "29474db7658321b2799b48709632de8562bf209ab340a9976c6b20950194d7c6"
     },
     {
       "path": "models/heroes/invoker/forge_spirit.vmdl_c",
       "size": 303693,
-      "sha256": "15cfebe627ea20abe11a0920d50a9607763f58a34c9313fe0169a09ed50ccff9"
+      "sha256": "57928a7ce4adebca5791878110f220fde154dd201381f1cc5d527193c9160f24"
     },
     {
       "path": "models/heroes/invoker/invoker.vmdl_c",
       "size": 2480522,
-      "sha256": "586cb804e7427beb4f94082d15fa3fb3de3642831eff9cc75e70bdbefdcf59a9"
+      "sha256": "29ee4a813a03795a42f4a4ce1038264ebe11704b3f1bbea32ac5446d147a26dd"
     },
     {
       "path": "models/heroes/invoker/invoker_bracer.vmdl_c",
       "size": 122973,
-      "sha256": "5e02d22fbbe552323f1936cb1973efbf20bb06e49a3b1ff068f487c54a0aaf76"
+      "sha256": "2d3f6242cf7b8a73b3bf51cb94853c035af1d6bc631efbec056c09438b4aa25a"
     },
     {
       "path": "models/heroes/invoker/invoker_cape.vmdl_c",
       "size": 37969,
-      "sha256": "600d93971dda848ad3ae2c3887e8cbac8521686d3b217b2023f721404b5215d2"
+      "sha256": "34ff20ada1b6c02c638092690f8a7741009c5ea7b40fdf8c48f804a10beff887"
     },
     {
       "path": "models/heroes/invoker/invoker_dress.vmdl_c",
       "size": 2058,
-      "sha256": "8167158d4889dce9ab06d950b6dd61743c66a4a201a08f50d21058b52c0851a5"
+      "sha256": "73a2c95720fc86b3e41ec7c9f30b9b96a31dcee4825f46cf82a4781ec68dc3ab"
     },
     {
       "path": "models/heroes/invoker/invoker_hair.vmdl_c",
-      "size": 64587,
-      "sha256": "8d8c706b0161972a9c6701635506a4c3484bfd629d24dd4854c6a8e96110f161"
+      "size": 2058,
+      "sha256": "24ff195cb829abeef911ccbf9f8134e2e17e86d6901d18e40a01c1a2b57415bc"
     },
     {
       "path": "models/heroes/invoker/invoker_head.vmdl_c",
       "size": 2058,
-      "sha256": "703c86aead58621e4ac924d668869591f75d61b4a2146274854c99c286a66ed9"
+      "sha256": "01ded1c753334e517bcd1a956e00d844154f4793cae25154f63632586908e74f"
     },
     {
       "path": "models/heroes/invoker/invoker_shoulder.vmdl_c",
       "size": 81996,
-      "sha256": "97d882281ae9dfed04e2989f1fa4b41baebf787320f0ff560b20fef3e4a11722"
+      "sha256": "6c9163596084b6bc629801e702dd8cf6b2bd9c0e1f12b22a26cc749af019517e"
     },
     {
       "path": "models/heroes/invoker_kid/invoker_kid_cape.vmdl_c",
       "size": 4110,
-      "sha256": "ac7c3999ad45198d023476c24d45bf09798daf937d2144c1f0bc4ed6443b1084"
+      "sha256": "3e3d00c11929e817a5246e657a024dfd77a6565e686d21a0ff79bf1e59a002da"
     },
     {
       "path": "models/heroes/invoker_kid/invoker_kid_hair.vmdl_c",
       "size": 4110,
-      "sha256": "796a9639dd30de52c51bf41baf5ad5893a31499e76a523d7a5ead50131c070df"
+      "sha256": "d1e0fd3a8ed2c47521d7a4b278a6b176030784220fe1add9d198a0a265bd7215"
     },
     {
       "path": "models/heroes/invoker_kid/invoker_kid_shoulder.vmdl_c",
       "size": 4110,
-      "sha256": "dc5a2e55048f5358c4019f7e7f53e7e77546e18df1e5140d50508a71f7816a11"
+      "sha256": "4be7929dfb8c0ca206c2ad55778f5fc210cee604b483238a5d7387a05acaefea"
     },
     {
       "path": "models/heroes/invoker_kid/invoker_kid_sleeves.vmdl_c",
       "size": 4110,
-      "sha256": "9f5517df6122c94ceb3ff12fc5c7d6c76494154dc4507848187775cc01e4af60"
+      "sha256": "0d2be6cd62fc54f8aff0da98a6abfd34341ab02cebd790240a519b0b016cf8b3"
     },
     {
       "path": "models/heroes/juggernaut/juggernaut.vmdl_c",
       "size": 10999439,
-      "sha256": "70cb60b97647d0f90aaffdaec1b8fba7f7ab542e83a935f364e055d5ecc354cd"
+      "sha256": "194159da482021782ad10e7289423b77f7f813fe49fdf4503ee0bbe31fc49860"
     },
     {
       "path": "models/heroes/juggernaut/jugg_mask.vmdl_c",
       "size": 115381,
-      "sha256": "b6387a910c4964715316220b4d4b07aabd1087d12f1348b01d8b5361df121c86"
+      "sha256": "25c5e099e023e99ea172d312b266a020846ec22ddd3b06922fc02c3ba6b906d1"
     },
     {
       "path": "models/heroes/juggernaut/jugg_sword.vmdl_c",
       "size": 94732,
-      "sha256": "6d656e1b0298706024cb8a45a1e51496b65c6cde442c85015082875ac2bab8d1"
+      "sha256": "940fe488d0506771ee2116fdc15c38bfc93518efad298447e3d749323dc34167"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin.vmdl_c",
       "size": 2370540,
-      "sha256": "643c457ff8eb3b5e1888e14df52d92f6e41a4842331faf797a6971bf25fe2326"
+      "sha256": "32bfa5e1203a9da3e1e4ffc744adf4e6a562e82ea5d1f498e8753162e9d6d6a7"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin_belt.vmdl_c",
       "size": 4431,
-      "sha256": "123bd80bb260e2717d8104054617de01ea11837e5aa8634b424e95f3aeb121ce"
+      "sha256": "1b66b40bde64239248a5bbcafb2214dcedf7a06946c8e70fe33cb6c62efb2d33"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin_cape.vmdl_c",
       "size": 4431,
-      "sha256": "9f5d4bbbbd393dbb5c06be506b84b0e7ddfabc5a565b6c24556c2acd225fe024"
+      "sha256": "f1456a7702ea005e175044b4aae34e0c0f5d01e4b374d65aaf0fe1d7d3c2671e"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin_head.vmdl_c",
       "size": 4431,
-      "sha256": "ac9a75e5c76e36339e5c4c44755d28a30f68bf9b0b1bff6aed45856a17923043"
+      "sha256": "ce863f3379bbb3ce14c3e760879e2214949c9d7da4dfbce70f4520728936e616"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin_helmet.vmdl_c",
       "size": 156403,
-      "sha256": "effa400122179e6ca3e6417e3f730c38feebe7015f59290c574bef4b6c620e69"
+      "sha256": "fd4fb7c2396740379f867b958251bf67380b4b686058d47de47ff93dd5508f6a"
     },
     {
       "path": "models/heroes/phantom_assassin/phantom_assassin_weapon.vmdl_c",
       "size": 164524,
-      "sha256": "83ddf5089731057d42a89e577400541f27ddfb4e7473b483568d470e68b5353d"
+      "sha256": "976dbe52e6592c3d6f52bac8c7957c53fd9f8ff2bd4dc4f1db6c0080e432a9f6"
     },
     {
       "path": "models/heroes/pudge/back.vmdl_c",
       "size": 1169546,
-      "sha256": "40700670ea4895138f3965b707440c25c76a4cc69edf3ec12f71f3502e02e82b"
+      "sha256": "96c621ad0390eb0669bfe775f772e441fbf3143f97fef6933a92fc78488a786f"
     },
     {
       "path": "models/heroes/pudge/belt.vmdl_c",
       "size": 83970,
-      "sha256": "e51a6d738f98687593e265dd6f64b2f47b42f1e8386dcbfc78867f26995db5c1"
+      "sha256": "c371bdfb149102310f80ba83b373044a043c5379b8d90c1d9987b105ae4238e0"
     },
     {
       "path": "models/heroes/pudge/hair.vmdl_c",
       "size": 335372,
-      "sha256": "c52963fcf3e9266aafeff2d5032f370c989c920c9eef44ff86d94c16ebee0793"
+      "sha256": "d2086b32e30d75066d6e5e2c4c39db60500c294c51610a98fe1f6459d70bae96"
     },
     {
       "path": "models/heroes/pudge/leftarm.vmdl_c",
       "size": 305081,
-      "sha256": "9e2eddd50f0c5e711c7e701e1fa394bb29d6f8ecb669cf0fc28c912f2c79f94b"
+      "sha256": "116defbb35235fe6a2cb3b511d4e8512d52672f7b160b8373dc1c26cc15aad1d"
     },
     {
       "path": "models/heroes/pudge/pudge.vmdl_c",
       "size": 12241297,
-      "sha256": "ea8ad666ca890f983242b81482c6bccfc93f6c3709f1be09a7753e71b95755da"
+      "sha256": "651f617311178f12e22ab8ac93f0148316e2ae7778a3f885a1b3ab20abec6794"
     },
     {
       "path": "models/heroes/pudge/righthook.vmdl_c",
       "size": 438944,
-      "sha256": "9398dcc3fb76320abe8cfd7cb83513a87d6fe9942af0f90e31c1acd01e5ad8e5"
+      "sha256": "3ec00fa509d1e76b8e1db0059fc2a12a50159aa5f037545081ea984532523b2b"
     },
     {
       "path": "models/heroes/queenofpain/hair.vmdl_c",
       "size": 263931,
-      "sha256": "4359f27b212e4e585ea626014a2229fa46e228fc20d2be13dce5f4f40eb6b4ef"
+      "sha256": "16a08ad42ee48752f718a7f896c7d27349d3fa93a9ccbf9046c5ad65179a4803"
     },
     {
       "path": "models/heroes/queenofpain/queenofpain.vmdl_c",
       "size": 20956619,
-      "sha256": "6df1fd8591b2bfc8075200d6285da6b6799b1cebce30959f3f2f8cb74ca1db75"
+      "sha256": "1cae1d4652f6f5c0279a7ac7c957d4a442b65509b1c7e436f1f86bb91f23c758"
     },
     {
       "path": "models/heroes/queenofpain/queenofpain_armor.vmdl_c",
       "size": 4431,
-      "sha256": "cc386401ecbb9a0899dbdb87cb92ce10c37ee7681ee597c02c8d3d47153fa4b9"
+      "sha256": "aaf09f4fee896b599c4199c63dea7f248f0ba60b7a242172eeb49b36dc37c199"
     },
     {
       "path": "models/heroes/queenofpain/queenofpain_head_item.vmdl_c",
       "size": 4431,
-      "sha256": "559d62cbc4ea3a3ad45aa2c900b37c8fcce46f1d56a2cf02e67dcf798c378cd0"
+      "sha256": "ca347cab2748db51ff4beacce01719f31aa5e70930ae03fce6cb26ab6a8415cb"
     },
     {
       "path": "models/heroes/queenofpain/queenofpain_legs.vmdl_c",
       "size": 4431,
-      "sha256": "e5adb04702a2357f5becdc753621a4373a7ecf009060c020a84999fe9bac03c9"
+      "sha256": "c23d48d4b27eb7cf18d957e08628bf835c571a3e74ec2f143b0f4125792280b7"
     },
     {
       "path": "models/heroes/queenofpain/queenofpain_weapon.vmdl_c",
       "size": 88548,
-      "sha256": "2b73c57ecceccd2ad8fccbb13f2198b3a71908579ac3ce3981ea70b08f46a911"
+      "sha256": "698669d2f7fd3ef678e9926332a0124616ded6cac19e62216d15f26d8ce754e3"
     },
     {
       "path": "models/heroes/queenofpain/shoulders.vmdl_c",
       "size": 939838,
-      "sha256": "69f393f803565878789085aaab7f0c79f3b69f3dcb45366214d85cd708c1730c"
+      "sha256": "33ef03229c57caf1eddb190073d9fddcce9340796a4c19f1cb47d5c02a611ef5"
     },
     {
       "path": "models/heroes/queenofpain/wings.vmdl_c",
       "size": 510044,
-      "sha256": "641ae49db42abb5f3f365c4b4c83de61b4f585629045ebb3a894d5078085c0d0"
+      "sha256": "ce1000e0b572749995112149dfe08ec70c92b485fe32b417e3121cd0e34c67e2"
     },
     {
       "path": "models/heroes/terrorblade/demon.vmdl_c",
       "size": 362306,
-      "sha256": "9bfeb21ee84310ebb65623e0dab37f23978a38ddcff95563689adc6d618698a4"
+      "sha256": "e3a5b31835cca9e62c2b67056da8b8945cc1412cb598b8c70ef9a92b921105d3"
     },
     {
       "path": "models/heroes/terrorblade/horns.vmdl_c",
       "size": 18066,
-      "sha256": "25ff05257e1d0bc155f976c07b9f490213583d292091e2039838a544df30538f"
+      "sha256": "06eae8761e8a08cbf53478344386009753c079fdf995e309646dc623199a836f"
     },
     {
       "path": "models/heroes/terrorblade/terrorblade.vmdl_c",
       "size": 473605,
-      "sha256": "499f67b2ee491cd031b5fb0d26738d8ee51fd8fee1def3cfc0d3bea2295444a3"
+      "sha256": "7bcb664d5e9831af5126aed4ff32fbaea0f8f9d2f82cae1c3376013392eb38a1"
     },
     {
       "path": "models/items/drow/drow_arcana/drow_arcana_frost.vmdl_c",
       "size": 66207,
-      "sha256": "d16542c269cfa399e747c4ad1bfa68244ec386733e8c2bb79aaed24961c39025"
+      "sha256": "db12836f399f4b69198801c622805d1672b44a3c3aec13f1677d14e63ec3bb0c"
     }
   ]
 }

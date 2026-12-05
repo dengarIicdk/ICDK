@@ -60,7 +60,7 @@ async function target() {
   await send('Runtime.enable');
 
   const expr = `(() => {
-    const tabs = [...document.querySelectorAll('.shelf-tab')].map((t) => ({
+    const tabs = [...document.querySelectorAll('.shelf-tab, .nav-item')].map((t) => ({
       id: t.dataset.shelf,
       label: t.textContent.trim(),
       count: Number((t.querySelector('span') || {}).textContent || 0),
@@ -75,7 +75,7 @@ async function target() {
     await send('Page.navigate', { url: `${base}/#/hero/${folder}` });
     for (let i = 0; i < 40; i++) {
       const r = await send('Runtime.evaluate', {
-        expression: 'document.querySelectorAll(".shelf-tab").length + document.querySelectorAll(".hero-card").length',
+        expression: 'document.querySelectorAll(".shelf-tab, .nav-item").length + document.querySelectorAll(".hero-card").length',
         returnByValue: true,
       });
       if ((r.result.value || 0) > 3) break;

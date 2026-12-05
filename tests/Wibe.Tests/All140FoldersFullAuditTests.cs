@@ -12,10 +12,10 @@ public sealed class All140FoldersFullAuditTests
 {
     private static readonly (string Path, string Sha1)[] Pinned =
     {
-        (Path.Combine("game", "dota", "gameinfo.gi"), "a0dc87acc7a659eedd1f9575eee2bd3883e8f201"),
-        (Path.Combine("game", "dota", "gameinfo_branchspecific.gi"), "224b6f879d00d419b6a10fe07b4ddb3d827fd31f"),
         // языковая папка мода: тот же gameinfo.gi, который патчат «мод-менеджеры» — у нас он обязан
-        // остаться байт в байт стоковым, иначе мод ставится правкой signed-файла
+        // остаться байт в байт стоковым, иначе мод ставится правкой signed-файла.
+        // game/dota/gameinfo*.gi сюда не входят: Valve обновляет их вместе с игрой, поэтому для них
+        // проверяется инвариант «на месте и без чужих SearchPaths» (см. SignedClientGuardTests).
         (Path.Combine("game", "dota_russian", "gameinfo.gi"), "6aea2a4d460f5656d5d780e2ae6148c978c864b0"),
     };
 
@@ -39,11 +39,15 @@ public sealed class All140FoldersFullAuditTests
             {
                 Name = e.GetProperty("name").GetString()!,
                 Img = e.GetProperty("img").GetString()!,
+                Hero = e.GetProperty("hero").GetString()!,
                 PersonaId = e.TryGetProperty("personaId", out var p) ? p.GetInt32() : 0,
+                ShowInGrid = e.TryGetProperty("showInGrid", out var show) && show.GetBoolean(),
             })
             .ToList();
-        Assert.Equal(139, collection.Count);
-        Assert.Equal(12, collection.Count(e => e.PersonaId != 0));
+        Assert.Equal(144, collection.Count);
+        Assert.Equal(17, collection.Count(e => e.PersonaId != 0));
+        Assert.Equal(new[] { 31136, 31356, 33977, 36192, 36258 },
+            collection.Where(e => e.ShowInGrid).Select(e => e.PersonaId).OrderBy(id => id));
 
         var crops = Path.Combine(repo, "crops");
         Assert.True(Directory.Exists(crops), "нет папки crops");
@@ -63,7 +67,16 @@ public sealed class All140FoldersFullAuditTests
         var eligible = Math.Max(1, cells - equipped);
         Assert.True(matched >= eligible * 0.98,
             $"общий матчинг {matched}/{eligible} = {(double)matched / eligible:P1}, требуется 98%");
-        foreach (var folder in audit.GetProperty("per_folder").EnumerateObject())
+        var perFolder = audit.GetProperty("per_folder");
+        Assert.Equal(collection.Count, audit.GetProperty("folders").GetInt32());
+        Assert.Equal(collection.Select(e => e.Name).OrderBy(n => n),
+            perFolder.EnumerateObject().Select(p => p.Name).OrderBy(n => n));
+        foreach (var count in new[] { "cells", "equipped", "matched", "unmatched" })
+        {
+            Assert.Equal(audit.GetProperty(count).GetInt32(),
+                perFolder.EnumerateObject().Sum(p => p.Value.GetProperty(count).GetInt32()));
+        }
+        foreach (var folder in perFolder.EnumerateObject())
         {
             var c = folder.Value.GetProperty("cells").GetInt32();
             var e = folder.Value.GetProperty("equipped").GetInt32();
@@ -94,8 +107,19 @@ public sealed class All140FoldersFullAuditTests
                 dirs.Add("Ability Effects");
             }
 
-            var view = HeroFolderCatalog.Read(hero.Name, hero.Name);
+            var view = HeroFolderCatalog.Read(hero.ShowInGrid ? hero.Hero : hero.Name, hero.Name);
             Assert.NotNull(view);
+            if (hero.ShowInGrid)
+            {
+                Assert.True(view!.IsPersona);
+                Assert.Equal(hero.PersonaId, view.PersonaId);
+                var section = Assert.Single(view.Sections);
+                var card = Assert.Single(section.Cards);
+                Assert.Equal(hero.PersonaId, card.Id);
+                Assert.Equal("persona_selector", card.Slot);
+                Assert.True(File.Exists(Path.Combine(root!, hero.Name, section.Name, $"{card.Id}.png")));
+                Assert.Equal(1, perFolder.GetProperty(hero.Name).GetProperty("matched").GetInt32());
+            }
             var actual = view!.Sections.Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // Вкладки из реестра пака () законны: кропы остаются приоритетными,
             // а отсутствующий слот героя теперь достраивается из проверенного каталога.
@@ -202,6 +226,12 @@ public sealed class All140FoldersFullAuditTests
             var hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(file))).ToLowerInvariant();
             Assert.Equal(expected, hash);
         }
+
+        // gameinfo.gi обновляется вместе с игрой, поэтому проверяется не хеш, а инвариант:
+        // файл на месте и в нём нет чужих SearchPaths, добавленных сторонним мод-менеджером.
+        var gameInfo = Path.Combine(install.GameDir, "game", "dota", "gameinfo.gi");
+        Assert.True(File.Exists(gameInfo), "нет game/dota/gameinfo.gi");
+        Assert.Null(RustCoreModBuilder.ClientFiles.ForeignSearchPath(install.GameDir));
 
         var signatures = Path.Combine(install.GameDir, "game", "bin", "win64", Signatures);
         Assert.True(File.Exists(signatures), "нет game/bin/win64/dota.signatures");

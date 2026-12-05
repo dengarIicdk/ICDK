@@ -20,7 +20,7 @@ public sealed class HeroFolderSectionsTests
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        Assert.Equal(139, folders.Count);
+        Assert.Equal(144, folders.Count);
 
         foreach (var folder in folders)
         {

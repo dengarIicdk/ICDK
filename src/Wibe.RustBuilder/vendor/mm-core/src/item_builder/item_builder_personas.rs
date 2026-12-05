@@ -92,8 +92,37 @@ pub fn personas_on(records: &[Value]) -> IndexMap<String, String> {
     on
 }
 
+/// The base slots a persona dressed by these records covers: `neck_persona_1` → `neck`.
+/// A persona only owns the parts it actually dresses, so a plain item in any other slot
+/// (belt, back, shoulders) survives the persona instead of being thrown away.
+pub fn covered_slots(records: &[Value], on: &IndexMap<String, String>) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for rec in records {
+        if !enabled(rec) {
+            continue;
+        }
+
+        let Some((heroes, slot)) = pick_slot(rec) else { continue };
+        if !is_own(&slot) || !heroes.iter().any(|h| on.contains_key(h)) {
+            continue;
+        }
+
+        if let Some(at) = slot.rfind("_persona_") {
+            out.insert(slot[..at].to_string());
+        }
+    }
+
+    out
+}
+
 /// Why a pick stays out of the build while these personas are on; None when it goes in.
-pub fn left_out(rec: &Value, on: &IndexMap<String, String>) -> Option<&'static str> {
+/// `covered` are the base slots a persona actually dresses: a plain pick in any other slot
+/// (belt, back, shoulders) stays in the build and replaces nothing of the persona.
+pub fn left_out(
+    rec: &Value,
+    on: &IndexMap<String, String>,
+    covered: &HashSet<String>,
+) -> Option<&'static str> {
     let (heroes, slot) = pick_slot(rec)?;
     if slot == SELECTOR {
         return None;
@@ -102,7 +131,13 @@ pub fn left_out(rec: &Value, on: &IndexMap<String, String>) -> Option<&'static s
     if is_own(&slot) {
         return (!mine).then_some("its persona is not on");
     }
-    mine.then_some(PLAIN)
+    if !mine {
+        return None;
+    }
+    if covered.contains(slot.to_lowercase().as_str()) {
+        return Some(PLAIN);
+    }
+    None
 }
 
 /// The enabled plain picks of the heroes with a persona on: a pick of the persona switches them off.
@@ -111,7 +146,12 @@ pub fn displaced(records: &[Value]) -> Vec<Value> {
     if on.is_empty() {
         return vec![];
     }
-    records.iter().filter(|r| enabled(r) && left_out(r, &on) == Some(PLAIN)).cloned().collect()
+    let covered = covered_slots(records, &on);
+    records
+        .iter()
+        .filter(|r| enabled(r) && left_out(r, &on, &covered) == Some(PLAIN))
+        .cloned()
+        .collect()
 }
 
 fn compiled(model: &str) -> String {
@@ -134,12 +174,13 @@ fn with_persona(rec: &Value, target: &str, host: Option<String>, given: bool) ->
 /// each slot of a persona on with nothing picked wears the game's own item for it.
 pub fn persona_records(records: &[Value], text: &[u8]) -> Result<(Vec<Value>, Vec<LeftOut>), KvError> {
     let on = personas_on(records);
+    let covered = covered_slots(records, &on);
     let layouts = if on.is_empty() { None } else { Some(persona_layouts(text)?) };
     let mut out = Vec::new();
     let mut left = Vec::new();
     let mut picked = HashSet::new();
     for rec in records {
-        if let Some(why) = left_out(rec, &on) {
+        if let Some(why) = left_out(rec, &on, &covered) {
             left.push((rec.clone(), why.to_string()));
             continue;
         }

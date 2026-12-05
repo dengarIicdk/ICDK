@@ -83,7 +83,7 @@ public sealed class SixTargetedFixesTests
                         !string.Equals(n, "Ability Effects", StringComparison.OrdinalIgnoreCase))
             .Select(n => n!)
             .ToList();
-        Assert.Equal(139, heroFolders.Count);
+        Assert.Equal(144, heroFolders.Count);
 
         foreach (var folder in heroFolders)
         {

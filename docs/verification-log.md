@@ -821,7 +821,7 @@ CRC совпал с эталонным `axe_carnival_base.vmdl_c` (0x5890d3a8) �
 | «Проверка игры» | диалога нет, экран героев чистый |
 | Phantom Assassin Arcana | видна в меню на скриншоте пользователя |
 | `gameinfo.gi` | SHA1 `a0dc87acc7a659eedd1f9575eee2bd3883e8f201` |
-| `gameinfo_branchspecific.gi` | SHA1 `224b6f879d00d419b6a10fe07b4ddb3d827fd31f` |
+| `gameinfo_branchspecific.gi` | SHA1 `224b6f879d00d419b6a10fe07b4ddb3d827fd31f` (на build 26825343) |
 | `dota.signatures` | SHA1 `89e9fe00e0ab1ddcc0ef433f43c67b66fff0d2cc` |
 | `pak64_dir.vpk`, `dota_mods` | отсутствуют |
 | `dist/WibeFittingRoom.exe` | 109 837 466 б, SHA256 `5d9e23a2b9b3b7717fd735b36f929ba2dddf23c88d2efe8236491e9bcc80d01c` |

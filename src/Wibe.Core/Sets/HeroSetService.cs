@@ -35,7 +35,10 @@ public sealed record ShelfItemDto(
     int Styles = 1,
     bool Persona = false,
     int PersonaIndex = 0,
-    IReadOnlyList<BundlePickDto>? Parts = null);
+    IReadOnlyList<BundlePickDto>? Parts = null,
+    bool Compatible = true,
+    string? IncompatibilityReason = null,
+    bool PersonaPart = false);
 
 public sealed record ShelfDto(string Id, string Title, string Kind, IReadOnlyList<ShelfItemDto> Items);
 

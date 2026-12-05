@@ -10,23 +10,38 @@ const state = {
   collection: [],
   sections: {},
   filter: '',
+  sort: 'name',
   hero: null,            // текущий /api/hero
   loadout: { heroes: {} },
   world: { radiantTowers: [], direTowers: [], terrains: [], emblems: [], radiantCreeps: [], direCreeps: [], selected: {} },
   shelf: null,           // выбранная полка на экране героя
+  rarity: new Set(),     // фильтр редкости внутри вкладки (пусто = все)
+  scroll: {},            // прокрутка каждой вкладки: возвращаемся туда же
   extraOnly: true,       // при надетой Аркане: только предметы в свободные слоты
   busy: false,
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const html = (strings, ...values) => strings.raw.reduce((acc, part, i) => acc + part + (values[i] ?? ''), '');
+const plural = (n, one, few, many) => {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+};
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const heroPortrait = (hero) => `/api/img?hero=${encodeURIComponent(hero?.folder || hero)}&kind=portrait`;
 const heroCrop = (hero) => `/api/img?hero=${encodeURIComponent(hero?.folder || hero)}&kind=crop`;
-const personaImage = (persona) => persona?.art
-  ? `/art/personas/${persona.itemId}.jpg`
-  : (itemImage(persona) || persona?.crop || FALLBACK);
+const personaImage = (persona) => {
+  // Запись ищем по id личности, а не только среди карточек сетки: иначе у 14 из 17
+  // личностей арт брался из несуществующего /art/personas/<id>.jpg и картинка не грузилась.
+  const entry = state.collection.find((e) => e.personaId === Number(persona?.itemId ?? persona?.id));
+  return entry?.img || (persona?.art
+    ? `/art/personas/${persona.itemId}.jpg`
+    : (itemImage(persona) || persona?.crop || FALLBACK));
+};
 // На главной личность стоит в общем ряду героев: та же официальная картинка-портрет.
 const personaCardImage = (persona) => itemImage(persona) || personaImage(persona);
 const itemImage = (item) => {
@@ -381,7 +396,15 @@ async function pollIcons() {
     btn.title = status.message || `иконки: ${status.directory}`;
     if (status.message && status.message !== lastIconMessage) {
       lastIconMessage = status.message;
-      toast(status.message, '', 8000);
+      // Служебный текст не перекрывает карточки: короткая строка статуса в шапке,
+      // полный текст остаётся в подсказке кнопки «Обновить фото».
+      const line = $('#status-text');
+      if (line) {
+        const count = Number(status.indexKeys || 0);
+        line.textContent = count > 0 ? `иконки: ${count.toLocaleString('ru-RU')} в кэше` : 'иконки: разбираю пак';
+        const dot = $('#status-dot');
+        if (dot) dot.className = 'dot ok';
+      }
     }
     iconsTimer = setTimeout(pollIcons, 20000);
   } catch (err) {
@@ -479,13 +502,19 @@ function renderHeroes() {
   screen.innerHTML = html`
     <div class="heroes-screen">
       <div class="heroes-toolbar">
-        <label class="search">
-          <span style="color:var(--dim)">⌕</span>
-          <input id="q" placeholder="поиск героя" value="${esc(state.filter)}" autocomplete="off" />
-        </label>
-        <span class="hint" id="count"></span>
+        <div class="filter-dock">
+          <label class="search">
+            <span style="color:var(--dim)">⌕</span>
+            <input id="q" placeholder="поиск героя" value="${esc(state.filter)}" autocomplete="off" />
+          </label>
+          <span class="count-badge" id="count"></span>
+          <select class="sort-select" id="sort" title="Порядок героев">
+            <option value="name" ${state.sort !== 'picks' ? 'selected' : ''}>по имени</option>
+            <option value="picks" ${state.sort === 'picks' ? 'selected' : ''}>сначала примерка</option>
+          </select>
+        </div>
         <div class="spacer"></div>
-        <span class="hint">${total > 0 ? `${total} гер. в примерке` : 'выбери героя и собери образ'}</span>
+        <div class="dock-side ${total > 0 ? 'on' : ''}">${total > 0 ? `${total} гер. в примерке` : 'выбери героя и собери образ'}</div>
       </div>
       <div class="heroes-grid" id="grid"></div>
     </div>`;
@@ -493,12 +522,16 @@ function renderHeroes() {
   const grid = $('#grid');
   const paint = () => {
     const q = state.filter.trim().toLowerCase();
-    // Каждая папка Heroes — отдельная карточка. Личности отдельными карточками не
-    // дублируются: они живут в переключателе «Базовый герой | Личность» на странице героя.
-    const all = (state.collection || []).filter((e) => !(e.isPersona || e.personaId));
-    const list = q.length === 0
+    // Личности по умолчанию доступны только на странице героя. В сетку выносим
+    // только те, которые явно отмечены в каталоге.
+    const all = state.collection.filter((e) => e.showInGrid || !(e.isPersona || e.personaId));
+    let list = q.length === 0
       ? all
       : all.filter((e) => e.name.toLowerCase().includes(q) || (e.hero || '').includes(q));
+    if (state.sort === 'picks') {
+      const worn = (e) => Object.keys((state.loadout.heroes || {})[e.hero] || {}).length;
+      list = [...list].sort((a, b) => worn(b) - worn(a) || a.name.localeCompare(b.name));
+    }
 
     const selected = state.loadout.heroes || {};
     const cards = [];
@@ -513,7 +546,7 @@ function renderHeroes() {
         <img loading="lazy" src="${esc(e.img)}" alt="${esc(e.name)}"
              onerror="this.onerror=null;this.src='${FALLBACK}'" />
         ${picks > 0 ? `<span class="hero-badge">${picks}</span>` : ''}
-        <div class="cap"><b>${esc(e.name)}</b><span>${e.isPersona || e.personaId ? 'ЛИЧНОСТЬ' : (picks > 0 ? `${picks} в примерке` : '')}</span></div>
+        <div class="cap"><b>${esc(e.name)}</b><span>${e.isPersona || e.personaId ? 'ЛИЧНОСТЬ' : ''}</span></div>
       </button>`);
     }
     grid.innerHTML = cards.join('');
@@ -524,7 +557,7 @@ function renderHeroes() {
         const persona = card.dataset.persona;
         const view = card.dataset.view ? `view=${encodeURIComponent(card.dataset.view)}` : '';
         const plain = !persona && personasFor(card.dataset.hero).length > 0;
-        const query = [view, persona ? `persona=${persona}` : (plain ? 'plain=1' : '')].filter(Boolean).join('&');
+        const query = [view, persona ? `persona=${persona}&shelf=sets` : (plain ? 'plain=1' : '')].filter(Boolean).join('&');
         location.hash = `#/hero/${card.dataset.hero}` + (query ? `?${query}` : '');
       });
     }
@@ -532,6 +565,13 @@ function renderHeroes() {
 
   const input = $('#q');
   input.addEventListener('input', () => { state.filter = input.value; paint(); });
+  // Порядок героев: по имени либо те, у кого уже собрана примерка, — наверху.
+  const sort = $('#sort');
+  if (sort) {
+    sort.addEventListener('change', () => { state.sort = sort.value; paint(); });
+  }
+  // Фокус в поиске сохраняется после перерисовки — иначе фильтр набирается по одной букве.
+  if (input.value.length > 0) input.focus();
   paint();
   renderStrip();
 }
@@ -554,7 +594,7 @@ async function openHero(folder, params) {
           <div class="skin-card" id="skincard">
             <img id="skinimg" alt="скин" src="${heroCrop(folder)}" onerror="this.src='${FALLBACK}'" />
             <button type="button" class="beta-3d" data-preview-mode="3d" title="3D-примерка (Beta)">3D <i>Beta</i></button>
-            <div class="skin-label"><b id="skinname">${esc(folder)}</b><span id="skinslot">как в игре</span></div>
+            <div class="skin-label"><b id="skinname">${esc(folder)}</b><span id="skinslot">примерка · в Dota 2 не меняется</span></div>
           </div>
           <div class="podium" id="podium">
             <div class="podium-switch">
@@ -605,6 +645,22 @@ async function openHero(folder, params) {
   }
 
   state.hero = data;
+  // «Игра за оверлеем»: размытый арт героя под панелями, чтобы окно читалось
+  // как HUD поверх сцены, а не как обычная десктопная форма.
+  const stage = document.getElementById('stage-bg');
+  if (stage) {
+    stage.style.backgroundImage = `url('${heroCrop(folder)}')`;
+    document.body.classList.add('has-stage');
+  }
+  // Сервер отдаёт канонические вкладки: ось — слот предмета из items_game, а не имя папки
+  // со скриншота. Поэтому папки (folderSections/customShelves) в раскладке больше не участвуют:
+  // иначе «Голова» показывала доспех.
+  if (Array.isArray(data.tabs) && data.tabs.length) {
+    data.shelves = data.tabs.map((t) => ({ id: t.id, title: t.title, kind: t.kind, slot: t.slot, items: t.items || [] }));
+    data.customShelves = null;
+    data.folderSections = [];
+    data.canonical = true;
+  }
   // сервер уже разрешил имя героя (страница wraith_king и записи skeleton_king — одно),
   // поэтому примерка берётся из ответа, а не по имени папки
   if (data.picks) state.loadout.heroes[folder] = { ...data.picks };
@@ -639,9 +695,13 @@ async function openHero(folder, params) {
     }
   }
 
-  applyCollectionSections(data);
+  // Папки со скриншотов больше не раскладывают предметы: каноническая раскладка пришла в data.tabs.
+  if (!data.tabs?.length) applyCollectionSections(data);
   const urlShelf = params?.get('shelf');
-  if (urlShelf && data.customShelves?.some((s) => s.id === urlShelf)) state.shelf = urlShelf;
+  if (urlShelf && ((data.customShelves || []).some((s) => s.id === urlShelf) ||
+                   (data.shelves || []).some((s) => s.id === urlShelf))) {
+    state.shelf = urlShelf;
+  }
   $('#hname').textContent = data.catalogName || data.name;
   const visible = (data.customShelves || data.shelves).filter((s) => (s.items || []).length);
   const total = visible.reduce((n, s) => n + s.items.length, 0);
@@ -688,6 +748,38 @@ async function savePicksNow(folder) {
   } catch (err) {
     toast('не удалось сохранить примерку: ' + err.message, 'err');
   }
+}
+
+function rememberUndo(folder, keys) {
+  const picks = picksFor(folder);
+  const list = keys && keys.length ? keys : Object.keys(picks);
+  state.undo = { folder, keys: list, before: Object.fromEntries(list.map((k) => [k, picks[k]])), after: null };
+}
+
+function finishUndo(folder, keys) {
+  const undo = state.undo;
+  if (!undo || undo.folder !== folder) return;
+  const picks = picksFor(folder);
+  undo.after = Object.fromEntries((keys || undo.keys).map((k) => [k, picks[k]]));
+}
+
+// Возвращает только затронутые ключи, если игрок не успел поменять их снова:
+// «снял голову, надел оружие, отменить» не должно снимать оружие.
+function undoLast() {
+  const undo = state.undo;
+  if (!undo || undo.folder !== state.hero?.folder || !undo.after) return;
+  const picks = picksFor(state.hero.folder);
+  for (const key of undo.keys) {
+    const now = picks[key];
+    const after = undo.after[key];
+    if (String(now ?? '') !== String(after ?? '')) continue;
+    if (undo.before[key] == null) delete picks[key];
+    else picks[key] = undo.before[key];
+  }
+  state.undo = null;
+  persistPicks(undo.folder);
+  renderShelves(state.hero);
+  paintSelection(state.hero);
 }
 
 function persistPicks(folder) {
@@ -802,6 +894,15 @@ function renderPersonaTabs(data) {
   host.querySelectorAll('[data-persona-tab]').forEach((node) => {
     node.addEventListener('click', () => {
       const id = Number(node.dataset.personaTab) || 0;
+      const entry = state.collection.find((e) => e.hero === data.folder && e.personaId === id);
+      if (entry) {
+        location.hash = `#/hero/${data.folder}?view=${encodeURIComponent(entry.name)}&persona=${id}&shelf=sets`;
+        return;
+      }
+      if (!id && state.collection.some((e) => e.personaId === data.personaId)) {
+        location.hash = `#/hero/${data.folder}?plain=1`;
+        return;
+      }
       const picks = picksFor(data.folder);
       if (id) picks.persona_selector = id; else delete picks.persona_selector;
       window.__icdkSaveLoadout?.();
@@ -1143,7 +1244,7 @@ function renderHeroSlots(data) {
         <span class="hbase-img"><img loading="lazy" src="${esc(img(dollItemImage(data, base)))}" alt="${esc(title)}"
           onerror="this.onerror=null;this.src='${esc(heroUrl)}'" /></span>
         <span class="hbase-copy"><em>${persona ? 'БАЗА ЛИЧНОСТИ' : 'БАЗА АРКАНЫ'}</em><b>${esc(title)}</b></span>
-        <span class="hbase-count">${parts} слот.</span>
+        <span class="hbase-count">${parts} ${plural(parts, 'слот', 'слота', 'слотов')}</span>
       </button>`;
   } else {
     baseHtml = html`
@@ -1175,9 +1276,9 @@ function renderHeroSlots(data) {
   }).join('');
 
   box.innerHTML = html`
-    <div class="hero-slots-head"><b>Надето</b><span>${filled} из ${cells.length} слот.</span></div>
+    <div class="hero-slots-head"><b>Надето</b><span>${filled + (base ? 1 : 0)} из ${cells.length + (base ? 1 : 0)} ${plural(cells.length + (base ? 1 : 0), 'слот', 'слота', 'слотов')}</span></div>
     ${baseHtml}
-    <div class="hero-slots-sub">Доп. слоты · нажми, чтобы выбрать</div>
+    <div class="hero-slots-sub">Доп. слоты</div>
     <div class="hero-slots-grid">${cellsHtml || '<span class="hint">у героя нет доп. слотов</span>'}</div>`;
 
   for (const row of box.querySelectorAll('[data-shelf]')) {
@@ -1519,6 +1620,25 @@ function mergeShelvesBySlot(shelves) {
 }
 
 function shelfPlan(data) {
+  // Канонические вкладки сервера: состав и слоты уже верные, поэтому клиент ничего
+  // не фильтрует и не склеивает (именно эти эвристики и путали разделы).
+  // Исключение — страница личности: там остаются только её предметы.
+  if (data.canonical) {
+    let shelves = (data.shelves || []).map((shelf) => ({ ...shelf, items: [...(shelf.items || [])] }));
+    if (data.isPersona && data.showIncompatible === false) {
+      // Несовместимые с личностью вещи не выбрасываем, а гасим: игрок видит, что они есть
+      // и почему не подходят. Переключатель «Все» показывает их полностью.
+      shelves = shelves.map((shelf) => ({
+        ...shelf,
+        items: shelf.items.filter((item) => item.compatible !== false),
+      }));
+    }
+    return {
+      shelves: shelves.filter((shelf) => shelf.id === 'sets' || shelf.items.length > 0),
+      persona: activePersona(data),
+      arcana: data.isPersona ? null : activeArcana(data),
+    };
+  }
   if (data.customShelves) {
     const merged = mergeShelvesBySlot(data.customShelves);
     // Наборы полок личности приходят из скриншотов магазина, и там не все вещи:
@@ -1643,74 +1763,82 @@ function renderShelves(data) {
 
   const current = shelves.find((s) => s.id === state.shelf) || shelves[0];
   state.shelf = current.id;
-  // Одна вкладка на раздел, без дублей: ★ Аркана, Сеты, доп. слоты, Immortal, затем слоты.
-  // Порядок вкладок: сначала арканы/сеты, потом слоты в привычном порядке,
-  // чтобы «Голова» не уезжала в конец списка из-за порядка ответа сервера.
-  // Единый порядок разделов: наборы, затем слоты от головы вниз, прочее последним.
-  // Сервер отдаёт полки по-разному (для части героев они приходят из JSON скриншотов),
-  // поэтому порядок наводим здесь — иначе у каждого героя вкладки шли по-своему.
-  const SLOT_ORDER = ['sets', 'arcana', 'immortal', 'extras', 'body', 'head', 'weapon',
-    'offhand_weapon', 'arms', 'armor', 'shoulder', 'back', 'belt', 'legs', 'gloves', 'neck',
-    'tail', 'mount', 'summon', 'taunt', 'voice', 'costume', 'shapeshift', 'ability', 'misc'];
-  // Ранжируем по русскому названию раздела: у части героев полки приходят из JSON
-  // магазина, и их ключи (slot:body, «Тело») не совпадают с ключами слотов items_game.
-  const SECTION_ORDER_RU = ['сеты', 'арканы и личности', 'иммортал', 'доп. слоты', 'тело',
-    'голова', 'оружие', 'вторая рука', 'руки', 'доспех', 'плечи', 'спина', 'пояс', 'ноги',
-    'перчатки', 'шея', 'хвост', 'ездовое', 'питомцы', 'насмешка', 'голос', 'костюм',
-    'оборотень', 'эффекты способностей', 'флаг', 'фляга', 'разное'];
-  const sectionRank = (shelf) => {
-    let title = String(tabTitle(shelf)).replace(/^★\s*/, '').trim().toLowerCase();
-    if (/бессмерт|immortal/.test(title)) title = 'иммортал';
-    if (/^готовые сеты$|^сеты$/.test(title)) title = 'сеты';
-    if (title.startsWith('питом')) title = 'питомцы';
-    if (/левая рука|левая/.test(title)) title = 'руки';
-    if (/правая рука/.test(title)) title = 'вторая рука';
-    let index = SECTION_ORDER_RU.indexOf(title);
-    if (index < 0) index = SECTION_ORDER_RU.findIndex((known) => title.includes(known));
-    return index < 0 ? SECTION_ORDER_RU.length : index;
-  };
-  const tabRank = sectionRank;
-  let pills = shelves
-    .filter((shelf) => shelfKey(shelf) !== 'persona_selector')
-    .sort((a, b) => tabRank(a) - tabRank(b));
+  // Порядок вкладок задаёт сервер: наборы → арканы → слоты по силуэту → эффекты.
+  // Клиент больше ничего не сортирует и не склеивает по названиям — это и давало
+  // «Голова» с доспехами внутри.
+  const pills = shelves.filter((shelf) => shelfKey(shelf) !== 'persona_selector');
 
-  // Склеиваем полки с одинаковым названием: у Pudge «Левая рука» и «Руки» —
-  // это один раздел, две вкладки с одним смыслом только путали.
-  {
-    const merged = [];
-    const byTitle = new Map();
-    for (const shelf of pills) {
-      const title = tabTitle(shelf);
-      const seen = byTitle.get(title);
-      if (seen) { seen.items = seen.items.concat(shelf.items || []); continue; }
-      const copy = { ...shelf, items: [...(shelf.items || [])] };
-      byTitle.set(title, copy);
-      merged.push(copy);
-    }
-    pills = merged;
-  }
   // Навигация по разделам — вертикальный список, а не лента вкладок: у героя
   // бывает 20+ разделов, и в одну строку они не влезают (лента уезжала за край).
   // Группы навигации: порядок внутри группы — тот, что отдал сервер (он уже
   // канонический: наборы → арканы → иммортал → слоты от головы вниз).
-  const navButton = (shelf) => `<button class="nav-item ${shelf.id === current.id ? 'active' : ''}"
-      data-shelf="${esc(shelf.id)}"><i></i><b>${esc(tabTitle(shelf))}</b><span>${shelf.items.length}</span></button>`;
+  const wornKeyOf = (slot) => Object.keys(picks).find((key) => key === slot || key.startsWith(slot + '_persona')) || '';
+  const navButton = (shelf) => {
+    const slot = String(shelf.id || '').startsWith('slot:') ? shelf.id.slice(5) : '';
+    const worn = slot && Boolean(wornKeyOf(slot));
+    return `<button class="nav-item ${shelf.id === current.id ? 'active' : ''} ${worn ? 'worn' : ''}"
+      data-shelf="${esc(shelf.id)}"><i></i><b>${esc(shelf.title || tabTitle(shelf))}</b><span>${shelf.items.length}</span></button>`;
+  };
   const GROUPS = [['Наборы', []], ['Слоты', []], ['Прочее', []]];
   for (const shelf of pills) {
     const key = shelfKey(shelf);
-    const title = (key === 'sets' || key === 'arcana' || key === 'immortal' || key === 'extras') ? 'Наборы'
-      : key === 'misc' ? 'Прочее' : 'Слоты';
+    const title = (key === 'sets' || key === 'arcana') ? 'Наборы'
+      : (shelf.kind === 'effect' || key === 'misc') ? 'Прочее' : 'Слоты';
     GROUPS.find(([name]) => name === title)[1].push(shelf);
   }
   const navHtml = GROUPS.filter(([, list]) => list.length)
     .map(([title, list]) => `<div class="nav-group"><div class="nav-title">${title}</div>${list.map(navButton).join('')}</div>`)
     .join('');
 
-  // Поиск по названию внутри раздела: у Pudge 35 голов, листать их руками — боль.
+  // Поиск ищет по всем вкладкам героя: имя вещи не должно требовать угадывать раздел.
+  // Редкость фильтруется отдельно и действует и на выдачу поиска.
   const query = (state.query || '').trim().toLowerCase();
-  const visible = query
-    ? current.items.filter((item) => String(item.name || '').toLowerCase().includes(query))
-    : current.items;
+  const rarityKey = (item) => String(item.rarity || '').toLowerCase();
+  const passRarity = (item) => state.rarity.size === 0 || state.rarity.has(rarityKey(item));
+  const chipSource = query ? pills.flatMap((shelf) => shelf.items || []) : current.items;
+  const tabRarities = [...new Set(chipSource.map(rarityKey).filter(Boolean))]
+    .sort((a, b) => rarityName(b).localeCompare(rarityName(a)));
+  let visible;
+  if (query) {
+    const seen = new Set();
+    visible = [];
+    for (const shelf of pills) {
+      for (const item of shelf.items || []) {
+        if (seen.has(item.id) || !passRarity(item)) continue;
+        if (!String(item.name || '').toLowerCase().includes(query)) continue;
+        seen.add(item.id);
+        visible.push({ ...item, from: shelf.title || shelf.id });
+      }
+    }
+  } else {
+    visible = current.items.filter(passRarity);
+  }
+  const queryNote = query ? ` · поиск по всем разделам: ${visible.length}` : '';
+
+  const slotKey = current.id.startsWith('slot:') ? current.id.slice(5) : '';
+  const wornPickKey = slotKey ? wornKeyOf(slotKey) : '';
+  const wornId = wornPickKey ? Number(picks[wornPickKey] || 0) : 0;
+  const wornItem = wornId ? current.items.find((i) => Number(i.id) === wornId) : null;
+  const wornLabel = wornItem ? String(wornItem.name || '').slice(0, 28) : 'снять';
+  // Легенда только про то, что реально видно на вкладке: иначе она объясняет отсутствующие метки.
+  const blockedHere = shelves.some((sh) => sh.items.some((i) => i.compatible === false));
+  const notedHere = shelves.some((sh) => sh.items.some((i) => i.compatible !== false && i.incompatibilityReason));
+  const legendParts = [
+    blockedHere ? '<i class="off">не встанет на личность</i>' : '',
+    notedHere ? '<i class="part">заменит деталь личности</i>' : '',
+  ].filter(Boolean).join('');
+  const legend = legendParts ? `<div class="compat-legend">${legendParts}</div>` : '';
+  const incompatToggle = data.isPersona || blockedHere
+    ? `<button class="extra-filter ${data.showIncompatible ? 'on' : ''}" id="toggle-incompat"
+         title="Спрятать вещи, которые личность перекрывает">${data.showIncompatible === false ? 'Все' : 'Совместимые'}</button>`
+    : '';
+  const clearSlot = wornId
+    ? `<button class="extra-filter" id="clear-slot" title="Снять вещь из этого слота">Снять: ${esc(wornLabel)}</button>`
+    : '';
+  const rarityChips = tabRarities.length > 1 || state.rarity.size > 0
+    ? `<button class="rchip ${state.rarity.size === 0 ? 'on' : ''}" data-rarity="">Все</button>` +
+      tabRarities.map((key) => `<button class="rchip ${state.rarity.has(key) ? 'on' : ''}" data-rarity="${esc(key)}">${esc(rarityName(key))}</button>`).join('')
+    : '';
 
   const cards = visible.map((item) => {
     const isBundle = Array.isArray(item.bundle) && item.bundle.length > 0;
@@ -1727,17 +1855,25 @@ function renderShelves(data) {
       ? `<div class="style-switch" data-style-slot="${esc(styleSlot)}">${Array.from({ length: Math.min(styleCount, 4) }, (_, i) =>
           `<span class="style-dot ${activeStyle === i ? 'on' : ''}" data-style="${i}" title="Вариант ${i + 1}">${['I', 'II', 'III', 'IV'][i]}</span>`).join('')}</div>`
       : '';
+    const locked = item.compatible === false;
+    // Набор может надеться частично: личность перекрывает лишь некоторые его слоты.
+    const partial = !locked && Boolean(item.incompatibilityReason);
+    const note = partial ? `<i class="partial-flag" aria-hidden="true"></i>`.replace('i class','span class') : '';
     return html`
-      <button class="item ${selected ? 'sel' : ''} card ${isBundle ? 'set-card' : ''} ${isBase ? 'base-card' : ''} ${item.skill ? 'has-skill' : ''}"
-              data-shelf-id="${esc(current.id)}" data-item="${item.id}" title="${esc(item.skill ? item.ability + ' — заменяемая способность' : item.name)}">
+      <button class="item ${selected ? 'sel' : ''} card ${isBundle ? 'set-card' : ''} ${isBase ? 'base-card' : ''} ${item.skill ? 'has-skill' : ''} ${locked ? 'incompat' : ''} ${partial ? 'partial' : ''}"
+              data-shelf-id="${esc(current.id)}" data-item="${item.id}"
+              title="${esc(item.incompatibilityReason ? item.incompatibilityReason : (item.skill ? item.ability + ' — заменяемая способность' : item.name))}">
         <div class="card-art">
           <img loading="lazy" src="${image}" alt="${esc(item.name)}" onerror="this.onerror=null;this.src='${heroCrop(data.folder)}'" />
           ${badge}
           ${isBase ? '<span class="base-flag">БАЗА</span>' : ''}
           ${item.skill ? `<span class="skill-badge" title="${esc(item.ability)}"><img loading="lazy" src="${esc(item.skill)}" alt="${esc(item.ability)}" /><i>${esc(item.ability)}</i></span>` : ''}
           ${selected ? '<span class="equipped">НАДЕТО</span>' : ''}
+          ${locked ? '<span class="incompat-flag" aria-hidden="true"></span>' : ''}
+          ${partial ? '<span class="partial-flag" aria-hidden="true"></span>' : ''}
+          ${item.from ? `<span class="from-tab">${esc(item.from)}</span>` : ''}
         </div>
-        <div class="card-name"><b>${esc(item.name)}</b>${item.ability ? `<span class="ability-tag">${esc(item.ability)}</span>` : ''}</div>
+        <div class="card-name" title="${esc(item.name)}"><b>${esc(item.name)}</b>${item.ability ? `<span class="ability-tag">${esc(item.ability)}</span>` : ''}</div>
         ${styleButtons}
       </button>`;
   }).join('');
@@ -1759,15 +1895,55 @@ function renderShelves(data) {
       </aside>
       <section class="sections-body">
         <div class="slot-head">
-          <div><h2>${esc(current.title)} <span class="slot-count">${current.items.length}</span></h2><p>${plan.persona ? 'только предметы этой Личности' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}</p></div>
+          <div><h2>${esc(current.title)} <span class="slot-count">${current.items.length}</span></h2><p>${plan.persona ? 'предметы этой Личности: свои — доступны, классические заменяют её деталь в своём слоте' : plan.arcana ? 'свободные слоты подсвечены на кукле' : 'выбери базу или отдельный слот'}${queryNote}</p>
+            ${legend}</div>
           <div class="spacer"></div>
+          ${incompatToggle}${clearSlot}
+          <div class="rarity-filter" id="rarity-filter">${rarityChips}</div>
           <input class="section-search" id="section-search" type="search" autocomplete="off"
-                 placeholder="Поиск предмета…" value="${esc(state.query || '')}">
+                 placeholder="Поиск по всем разделам…" value="${esc(state.query || '')}">
           ${toggle}${tauntToggle}
         </div>
         <div class="items-row ${current.id === 'arcana' ? 'arcana-row' : ''}">${cards || `<div class="empty">${query ? 'Ничего не нашлось по запросу «' + esc(state.query) + '».' : 'Нет предметов для свободных слотов — сними часть арканы или нажми «Все предметы».'}</div>`}</div>
       </section>
     </div>`;
+
+  for (const chip of container.querySelectorAll('.rchip')) {
+    chip.addEventListener('click', () => {
+      const key = chip.dataset.rarity || '';
+      if (!key) state.rarity.clear();
+      else if (state.rarity.has(key)) state.rarity.delete(key);
+      else state.rarity.add(key);
+      container.scrollTop = 0;
+      renderShelves(data);
+    });
+  }
+
+  const clearSlotBtn = $('#clear-slot');
+  if (clearSlotBtn) {
+    clearSlotBtn.addEventListener('click', () => {
+      const map = picksFor(data.folder);
+      const slot = current.id.startsWith('slot:') ? current.id.slice(5) : '';
+      if (!slot) return;
+      const key = wornKeyOf(slot);
+      if (!key) return;
+      rememberUndo(data.folder, [key]);
+      delete map[key];
+      finishUndo(data.folder, [key]);
+      savePicksNow(data.folder);
+      renderShelves(data);
+      paintSelection(data);
+      toast('Снято: ' + (wornItem?.name || slot), '', 6000, { label: 'Отменить', run: undoLast });
+    });
+  }
+
+  const incompatBtn = $('#toggle-incompat');
+  if (incompatBtn) {
+    incompatBtn.addEventListener('click', () => {
+      data.showIncompatible = data.showIncompatible !== false;
+      renderShelves(data);
+    });
+  }
 
   const tauntSwitch = $('#taunt-rare');
   if (tauntSwitch) {
@@ -1791,7 +1967,10 @@ function renderShelves(data) {
 
   for (const tab of container.querySelectorAll('.shelf-tab, .nav-item')) {
     tab.addEventListener('click', () => {
+      state.scroll[data.folder + '|' + current.id] = container.scrollTop;
+      state.pendingScroll = state.scroll[data.folder + '|' + tab.dataset.shelf] || 0;
       state.shelf = tab.dataset.shelf;
+      state.rarity.clear();
       renderShelves(data);
     });
   }
@@ -1813,7 +1992,42 @@ function renderShelves(data) {
     };
   }
 
+  // Возврат на то же место в длинной вкладке: «Голова» у Pudge — 35 карточек.
+  // Позиция применяется только после переключения вкладки, иначе новая вкладка
+  // унаследовала бы прокрутку предыдущей.
+  if (state.pendingScroll != null) {
+    const want = state.pendingScroll;
+    state.pendingScroll = null;
+    requestAnimationFrame(() => { container.scrollTop = want; });
+  }
+
+  // Лёгкий параллакс панели героя: структура читается объёмной, текст не двигается.
+  {
+    const pane = document.querySelector('.preview-pane');
+    const screenEl = $('#screen');
+    if (pane && screenEl && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let raf = 0;
+      const move = (event) => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const box = screenEl.getBoundingClientRect();
+          const dx = ((event.clientX - box.left) / Math.max(1, box.width) - 0.5) * 2;
+          const dy = ((event.clientY - box.top) / Math.max(1, box.height) - 0.5) * 2;
+          pane.style.transform = `perspective(900px) rotateY(${(-dx * 1.1).toFixed(2)}deg) rotateX(${(dy * 0.8).toFixed(2)}deg)`;
+        });
+      };
+      const reset = () => { pane.style.transform = ''; };
+      screenEl.addEventListener('mousemove', move);
+      screenEl.addEventListener('mouseleave', reset);
+    }
+  }
+
   const choose = (item, styleIndex) => {
+    if (item?.incompatibilityReason) {
+      toast(item.incompatibilityReason, '', 5200);
+    }
+
     const map = picksFor(data.folder);
     const styles = stylesFor(data.folder);
     const bundle = Array.isArray(item.bundle) && item.bundle.length > 0;
@@ -1874,6 +2088,9 @@ function renderShelves(data) {
           map[pick.slot] = pick.itemId;
         }
       }
+      // Набор — это сразу несколько слотов: без сообщения клик по нему выглядит «ничего не произошло».
+      const applied = item.bundle.filter((p) => map[p.slot] === p.itemId).length;
+      toast(already ? `набор снят: ${esc(item.name)}` : `${esc(item.name)}: надето ${applied} из ${item.bundle.length}`, '', 4000);
     } else if (map[item.slot] === item.id) {
       delete map[item.slot];
       delete styles[item.slot];
@@ -1922,9 +2139,12 @@ function renderFooter(data, folder) {
   const clear = $('#clear');
   if (clear) {
     clear.onclick = async () => {
+      rememberUndo(folder, Object.keys(picksFor(folder)));
       state.loadout.heroes[folder] = {};
       state.loadout.styles[folder] = {};
+      finishUndo(folder);
       await api.post('/api/loadout', { folder, picks: [] });
+      toast('Образ снят', '', 6000, { label: 'Отменить', run: undoLast });
       await loadHeroes();
       renderShelves(data);
       renderHeroSlots(data);
@@ -1952,6 +2172,14 @@ async function compileAll() {
     await savePicksNow(state.hero?.folder);
     const result = await api.post('/api/compile', {});
     toast(result.message, result.success ? 'ok' : 'err', 7000);
+    // Ядро сообщает, что именно не попало в пак: иначе «надел, а не изменилось» выглядит поломкой.
+    const skipped = Array.isArray(result.skipped) ? result.skipped.filter(Boolean) : [];
+    if (skipped.length) {
+      const head = skipped.slice(0, 3).join('; ');
+      const tail = skipped.length > 3 ? ` и ещё ${skipped.length - 3}` : '';
+      setTimeout(() => toast(`не применилось: ${head}${tail}`, 'err', 14000), 300);
+      console.warn('сборка: не применилось', skipped);
+    }
     if (result.success) {
       // сборка НИКОГДА не меняет экран: игрок остаётся там, где был
       await refreshSession();
@@ -2194,7 +2422,7 @@ function bootShell() {
 
 
 let toastTimer = null;
-function toast(message, kind = '', ms = 3800) {
+function toast(message, kind = '', ms = 3800, action = null) {
   for (const id of ['#toasts', '#toast-root', '.toasts']) {
     const box = document.querySelector(id);
     if (box) box.style.pointerEvents = 'none';
@@ -2203,7 +2431,17 @@ function toast(message, kind = '', ms = 3800) {
   if (existing) existing.remove();
   const node = document.createElement('div');
   node.className = `toast ${kind}`;
-  node.textContent = message;
+  const text = document.createElement('span');
+  text.textContent = message;
+  node.appendChild(text);
+  if (action && typeof action.run === 'function') {
+    const undo = document.createElement('button');
+    undo.className = 'toast-action';
+    undo.textContent = action.label || 'Отменить';
+    undo.addEventListener('click', () => { action.run(); node.remove(); });
+    node.appendChild(undo);
+    node.style.pointerEvents = 'auto';
+  }
   document.body.appendChild(node);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => node.remove(), ms);

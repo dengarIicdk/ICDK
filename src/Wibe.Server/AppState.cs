@@ -585,7 +585,7 @@ public sealed class AppState
         if (root is null)
         {
             // Одиночный exe: папки Heroes рядом нет, но вшитый collection.json
-            // по-прежнему содержит все 139 карточек, включая 12 Личностей.
+            // по-прежнему содержит все карточки, включая Личности.
             var i0 = 0;
             foreach (var seed in meta.Where(m => !string.IsNullOrWhiteSpace(m.Name)))
             {
@@ -600,6 +600,7 @@ public sealed class AppState
                     hero = string.IsNullOrWhiteSpace(seed.Hero) ? slug : seed.Hero,
                     personaId = seed.PersonaId,
                     isPersona = seed.PersonaId != 0,
+                    showInGrid = seed.ShowInGrid,
                 });
             }
 
@@ -639,7 +640,7 @@ public sealed class AppState
                 img = $"/art/heroes/{slug}.jpg";
             }
 
-            // Портрет обязан быть локальным вырезом сетки, а не иконкой Steam.
+            // Портрет берём из локальных ресурсов приложения.
             var art = Path.GetFileNameWithoutExtension(img);
             if (!HasArt("heroes", art))
             {
@@ -656,6 +657,7 @@ public sealed class AppState
                 hero = string.IsNullOrWhiteSpace(seed?.Hero) ? slug : seed.Hero,
                 personaId,
                 isPersona = personaId != 0,
+                showInGrid = seed?.ShowInGrid ?? false,
             });
         }
 
@@ -697,7 +699,7 @@ public sealed class AppState
         return null;
     }
 
-    private sealed record CollectionSeed(string? Name, string? Slug, string? Img, string? Hero, int PersonaId);
+    private sealed record CollectionSeed(string? Name, string? Slug, string? Img, string? Hero, int PersonaId, bool ShowInGrid);
 
     private static readonly JsonSerializerOptions SeedJson = new()
     {
@@ -732,6 +734,13 @@ public sealed class AppState
         {
             return new List<CollectionSeed>();
         }
+    }
+
+    /// <summary>id выбранной личности героя (persona_selector) или запасное значение.</summary>
+    public int SelectedPersona(string folder, int fallback = 0)
+    {
+        var picks = Loadout.ForHero(folder);
+        return picks is not null && picks.TryGetValue("persona_selector", out var id) && id > 0 ? id : fallback;
     }
 
     public object HeroList()
@@ -1076,6 +1085,7 @@ public sealed class AppState
                 heroes = picks.Count,
                 world = WorldSelectionInfo(),
                 left = rust.Left,
+                skipped = rust.Skipped ?? (IReadOnlyList<string>)Array.Empty<string>(),
                 log = stage,
             };
         }
