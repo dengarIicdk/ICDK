@@ -1,10 +1,10 @@
 /* ── ссылки: меняются в одном месте ───────────────────────────────────────── */
-const DOWNLOAD_URL = 'https://github.com/dengarIicdk/ICDK/releases/download/v1.2.1/ICDK_Setup_v1.2.1.exe';
+const VERSION = '1.5.0';
 const RELEASES_URL = 'https://github.com/dengarIicdk/ICDK/releases';
+const DOWNLOAD_URL = `${RELEASES_URL}/download/v${VERSION}/ICDK_Setup_v${VERSION}.exe`;
 const TELEGRAM_URL = 'https://t.me/icdk_dota';
 const DISCORD_URL = 'https://discord.gg/icdk';
-const VERSION = '1.4.0';
-const SHA256 = 'b69ca669a154de81ff9052927a4a99930deac5f2d2774e089394da5d2c0e355e';
+const SHA256 = 'ad248615947471b337497faa5698aa18cfa6657ed0ad115eee3c6be192978172';
 
 /* ── язык ────────────────────────────────────────────────────────────────── */
 const STORE = 'icdk-lang';

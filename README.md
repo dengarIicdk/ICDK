@@ -2,11 +2,11 @@
 
 [![Release](https://img.shields.io/github/v/release/dengarIicdk/ICDK?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C)](https://github.com/dengarIicdk/ICDK/releases/latest)
 
-**Скачать: [ICDK_Setup_v1.4.9.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.4.9/ICDK_Setup_v1.4.9.exe)** (~644 МБ)
+**Скачать: [ICDK_Setup_v1.5.0.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.5.0/ICDK_Setup_v1.5.0.exe)** (~360 МиБ)
 
 Три шага — и играй:
 
-1. Скачать `ICDK_Setup_v1.4.9.exe` и запустить. SmartScreen может предупредить о
+1. Скачать `ICDK_Setup_v1.5.0.exe` и запустить. SmartScreen может предупредить о
    неподписанном файле: «Подробнее» → «Выполнить всё равно». Установщик сам найдёт Dota 2
    через Steam и подставит диск кэша.
 2. «Установить ICDK →». На столе появится `ICDK`.
@@ -20,10 +20,10 @@ Windows 11 и почти всегда в Windows 10; без него интер�
 Контрольная сумма скачанного файла:
 
 ```
-SHA256  4f36d74a562759d752597b601eb60b61b2c27737bdb4a677532c65ec710e1c3c
+SHA256  ad248615947471b337497faa5698aa18cfa6657ed0ad115eee3c6be192978172
 ```
 
-> Исходники в репозитории, готовые `ICDK.exe` и установщик — в
+> Исходники в репозитории, готовый установщик — в
 > [Releases](https://github.com/dengarIicdk/ICDK/releases). Бинарники не лежат в git
 > из-за размера; собираются `publish.ps1`.
 
@@ -133,7 +133,7 @@ Steam-язык `danish` гарантированно существует. Ру�
 Молчаливая установка:
 
 ```powershell
-dist\ICDK_Setup_v1.4.9.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
+dist\ICDK_Setup_v1.5.0.exe --silent --dir "C:\ICDK" --cache "Z:\ICDK_AssetVault" --no-run
 ```
 
 Требования: Windows 10/11 x64, Steam с Dota 2, WebView2 Runtime (без него установщик покажет
