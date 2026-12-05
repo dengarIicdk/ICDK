@@ -36,7 +36,7 @@ const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging
   // 1080x680 — MinimumSize окна лаунчера; ниже 1080 пользователь окно не ужмёт,
   // поэтому 620/380 из медиазапросов в приложении недостижимы и здесь не проверяются.
   const widths = [1500, 1200, 1080];
-  const pages = ['#/', '#/hero/nevermore'];
+  const pages = ['#/', '#/hero/nevermore', '#/world'];
   let bad = 0;
   for (const hash of pages) {
     await send('Page.navigate', { url: `${base}/${hash}` });

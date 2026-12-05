@@ -2366,10 +2366,27 @@ async function pickWorld(kind, id) {
       return;
     }
     state.world.selected = result.selected || selected;
-    renderWorld();
+    // Не renderWorld(): он пересобирал innerHTML экрана и сбрасывал прокрутку в
+    // начало — с любой карточки ниже первого экрана «откидывало наверх».
+    applyWorldSelection(kind);
+    updateCompileLabel();
     toast(same ? 'вернул сток' : 'запомнил выбор', 'ok', 2200);
   } catch (err) {
     toast('сервер не ответил: ' + err.message, 'err');
+  }
+}
+
+/** Переносит текущий выбор в уже нарисованный экран «Мир»: классы карточек и подпись секции. */
+function applyWorldSelection(kind) {
+  const screen = $('#screen');
+  const current = String(state.world.selected?.[kind] || '');
+  const cards = [...screen.querySelectorAll(`.world-card[data-kind="${kind}"]`)];
+  for (const card of cards) card.classList.toggle('on', String(card.dataset.id || '') === current);
+  const label = cards[0]?.closest('.world-sec')?.querySelector('.world-current');
+  if (label) {
+    const items = state.world[WORLD_KINDS[kind]?.list] || [];
+    const chosen = items.find((item) => String(item.id) === current);
+    label.textContent = chosen ? chosen.name : 'как в игре';
   }
 }
 

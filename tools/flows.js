@@ -211,14 +211,29 @@ const proc = spawn(edge, ['--headless=new', '--disable-gpu', `--remote-debugging
     return null;
   });
 
-  // 4. Мир: выбор и снятие
+  // 4. Мир: выбор и снятие (и прокрутка не прыгает наверх)
   await goto(`${base}/#/world`, 3200);
   await check('world: выбор карточки', async () => {
-    const clicked = await ev(`(() => { const c=[...document.querySelectorAll('.world-card')].find(x=>!x.classList.contains('reset')); if(!c) return false; c.click(); return true; })()`);
+    // Прокручиваем середину списка: именно оттуда клик раньше откидывал наверх.
+    const scrolled = await ev(`(() => { const s=document.querySelector('.world-scroll'); if(!s) return -1; s.scrollTop = 900; return s.scrollTop; })()`);
+    if (scrolled <= 0) return `прокрутки нет (${scrolled})`;
+    const clicked = await ev(`(() => {
+      const s = document.querySelector('.world-scroll');
+      const cards = [...s.querySelectorAll('.world-card')].filter((c) => !c.classList.contains('reset') && !c.classList.contains('on'));
+      const c = cards[Math.min(6, cards.length - 1)];
+      if (!c) return null;
+      c.click();
+      return c.dataset.kind + '|' + (c.dataset.id || '');
+    })()`);
     if (!clicked) return 'нет карточек мира';
-    await sleep(1200);
+    await sleep(1400);
+    const after = await ev(`document.querySelector('.world-scroll')?.scrollTop ?? -1`);
+    if (after < scrolled * 0.5) return `прокрутка сбросилась: ${scrolled} → ${after}`;
     const on = await ev(`document.querySelectorAll('.world-card.on').length`);
     if (!on) return 'выбор не подсветился';
+    const [kind] = clicked.split('|');
+    const marked = await ev(`document.querySelectorAll('.world-card.on[data-kind="${kind}"]').length`);
+    if (marked !== 1) return `в секции ${kind} подсвечено ${marked} карточек`;
     return null;
   });
 
