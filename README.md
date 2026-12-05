@@ -4,6 +4,8 @@
 
 **Скачать: [ICDK_Setup_v1.5.0.exe](https://github.com/dengarIicdk/ICDK/releases/download/v1.5.0/ICDK_Setup_v1.5.0.exe)** (~360 МиБ)
 
+**Сайт проекта: [dengariicdk.github.io/ICDK](https://dengariicdk.github.io/ICDK/)** — возможности, установка и ответы на вопросы.
+
 Три шага — и играй:
 
 1. Скачать `ICDK_Setup_v1.5.0.exe` и запустить. SmartScreen может предупредить о
