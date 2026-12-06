@@ -1,5 +1,5 @@
 /* ── ссылки: меняются в одном месте ───────────────────────────────────────── */
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const RELEASES_URL = 'https://github.com/dengarIicdk/ICDK/releases';
 const DOWNLOAD_URL = `${RELEASES_URL}/download/v${VERSION}/ICDK_Setup_v${VERSION}.exe`;
 const TELEGRAM_URL = 'https://t.me/icdk_dota';
